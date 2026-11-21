@@ -5,17 +5,22 @@ import { formatWhatsAppUrl, formatPhoneDisplay } from "@/lib/utils";
 
 interface FooterProps {
   settings: SiteSettings;
+  /** false di halaman selain beranda: tautan bagian menjadi /#bagian. */
+  onHome?: boolean;
 }
 
 const NAV_LINKS = [
   { href: "#about", label: "Tentang Kami" },
   { href: "#katalog", label: "Katalog Kopi" },
+  { href: "#artikel", label: "Artikel" },
   { href: "#media", label: "Video & Media" },
   { href: "#agenda", label: "Agenda" },
   { href: "#galeri", label: "Galeri Foto" },
 ];
 
-export function Footer({ settings }: FooterProps) {
+export function Footer({ settings, onHome = true }: FooterProps) {
+  const prefix = onHome ? "" : "/";
+  const hrefFor = (href: string) => (!onHome && href === "#artikel" ? "/artikel" : `${prefix}${href}`);
   const currentYear = new Date().getFullYear();
   // Alamat hanya dari CMS; kosong = baris alamat disembunyikan.
   const alamat = settings.alamat?.trim();
@@ -58,7 +63,7 @@ export function Footer({ settings }: FooterProps) {
               {NAV_LINKS.map((l) => (
                 <li key={l.href}>
                   <a
-                    href={l.href}
+                    href={hrefFor(l.href)}
                     className="inline-flex min-h-10 items-center text-[15px] text-text-muted transition-colors hover:text-primary"
                   >
                     {l.label}

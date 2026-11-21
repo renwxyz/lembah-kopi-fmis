@@ -147,3 +147,54 @@
   border-radius: 12px !important;
   box-shadow: 0 2px 8px color-mix(in srgb, var(--coffee-900) 14%, transparent) !important;
 }
+
+/* Pin titik patokan di peta: ikon tetesan + label nama di kanan, seperti Google Maps. */
+.leaflet-marker-icon.lk-landmark {
+  background: transparent;
+  border: 0;
+  overflow: visible;
+}
+
+.lk-landmark svg {
+  display: block;
+  filter: drop-shadow(0 2px 2px rgb(0 0 0 / 0.4));
+}
+
+.lk-landmark .lk-label {
+  position: absolute;
+  left: 100%;
+  margin-left: 4px;
+  transform: translateY(-50%);
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: #fff;
+  /* Halo gelap agar tulisan putih tetap terbaca di atas citra satelit yang terang maupun gelap. */
+  text-shadow: 0 0 3px #000, 0 0 3px #000, 0 1px 2px #000;
+  pointer-events: none;
+}
+
+.lk-landmark .lk-label--main {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+/* Tooltip ringkasan lahan di peta dashboard: boleh multi-baris dan memuat markup lengkap. */
+.leaflet-tooltip.lk-land-tooltip {
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--coffee-900);
+  white-space: normal;
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--coffee-900) 18%, transparent);
+}
+
+.leaflet-tooltip-left.lk-land-tooltip::before {
+  border-left-color: var(--surface);
+}
+
+.leaflet-tooltip-right.lk-land-tooltip::before {
+  border-right-color: var(--surface);
+}

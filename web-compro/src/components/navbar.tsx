@@ -8,20 +8,33 @@ import { Menu, X } from "lucide-react";
 const NAV_ITEMS = [
   { id: "about", label: "Tentang Kami" },
   { id: "katalog", label: "Katalog Kopi" },
+  { id: "artikel", label: "Artikel" },
   { id: "media", label: "Video & Media" },
   { id: "agenda", label: "Agenda" },
   { id: "galeri", label: "Galeri Foto" },
   { id: "kontak", label: "Kontak" },
 ] as const;
 
-export function Navbar() {
+interface NavbarProps {
+  /** false di halaman selain beranda: tautan bagian menjadi /#bagian dan menu aktif tidak diamati. */
+  onHome?: boolean;
+  /** Navbar solid sejak di atas halaman (untuk halaman tanpa foto hero). */
+  solidAtTop?: boolean;
+  /** Item menu yang ditandai aktif sejak awal (untuk halaman selain beranda). */
+  activeId?: string;
+}
+
+export function Navbar({ onHome = true, solidAtTop = false, activeId = "" }: NavbarProps) {
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
-  const [active, setActive] = useState<string>("");
+  const [active, setActive] = useState<string>(activeId);
+  const prefix = onHome ? "" : "/";
+  // Di halaman selain beranda, "Artikel" menuju daftar artikel itu sendiri (bukan bagian di beranda).
+  const hrefFor = (id: string) => (!onHome && id === "artikel" ? "/artikel" : `${prefix}#${id}`);
 
   // Transparan di atas foto hero, menjadi solid (dengan bayangan tipis) setelah di-scroll.
   // Saat panel menu HP terbuka, navbar selalu solid.
-  const solid = scrolled || open;
+  const solid = scrolled || open || solidAtTop;
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
@@ -32,6 +45,7 @@ export function Navbar() {
 
   // Item menu aktif mengikuti section yang sedang terlihat
   useEffect(() => {
+    if (!onHome) return;
     const sections = NAV_ITEMS.map((i) => document.getElementById(i.id)).filter(
       (el): el is HTMLElement => el !== null
     );
@@ -47,7 +61,7 @@ export function Navbar() {
     );
     sections.forEach((s) => observer.observe(s));
     return () => observer.disconnect();
-  }, []);
+  }, [onHome]);
 
   // Panel mobile: tutup dengan Escape, kunci scroll latar
   useEffect(() => {
@@ -113,7 +127,7 @@ export function Navbar() {
           </div>
         </Link>
 
-        <nav aria-label="Navigasi utama" className="hidden lg:block">
+        <nav aria-label="Navigasi utama" className="hidden xl:block">
           <ul className="flex items-center gap-1">
             {NAV_ITEMS.map((item) => {
               const isActive = active === item.id;
@@ -127,9 +141,9 @@ export function Navbar() {
               return (
                 <li key={item.id}>
                   <a
-                    href={`#${item.id}`}
+                    href={hrefFor(item.id)}
                     aria-current={isActive ? "true" : undefined}
-                    className={`inline-flex min-h-10 items-center rounded-full px-4 text-[15px] font-medium transition-colors duration-200 ${cls}`}
+                    className={`inline-flex min-h-10 items-center whitespace-nowrap rounded-full px-4 text-[15px] font-medium transition-colors duration-200 ${cls}`}
                   >
                     {item.label}
                   </a>
@@ -140,12 +154,12 @@ export function Navbar() {
         </nav>
 
         <div className="flex items-center gap-2">
-          <a href="#katalog" className="btn btn-primary btn-sm hidden lg:inline-flex">
+          <a href={`${prefix}#katalog`} className="btn btn-primary btn-sm hidden xl:inline-flex">
             Lihat Produk
           </a>
           <button
             type="button"
-            className={`flex h-11 w-11 items-center justify-center rounded-full lg:hidden ${
+            className={`flex h-11 w-11 items-center justify-center rounded-full xl:hidden ${
               solid
                 ? "text-coffee-900 hover:bg-primary-tint"
                 : "text-surface hover:bg-surface/15"
@@ -164,7 +178,7 @@ export function Navbar() {
       {open && (
         <div
           id="panel-menu-mobile"
-          className="fixed inset-x-0 bottom-0 top-[70px] overflow-y-auto border-t border-border bg-cream-50 lg:hidden"
+          className="fixed inset-x-0 bottom-0 top-[70px] overflow-y-auto border-t border-border bg-cream-50 xl:hidden"
         >
           <nav aria-label="Navigasi utama" className="container-lk py-6">
             <ul className="flex flex-col gap-1">
@@ -173,7 +187,7 @@ export function Navbar() {
                 return (
                   <li key={item.id}>
                     <a
-                      href={`#${item.id}`}
+                      href={hrefFor(item.id)}
                       onClick={() => setOpen(false)}
                       className={`flex min-h-12 items-center rounded-full px-5 text-lg font-medium ${
                         isActive
@@ -188,7 +202,7 @@ export function Navbar() {
               })}
             </ul>
             <a
-              href="#katalog"
+              href={`${prefix}#katalog`}
               onClick={() => setOpen(false)}
               className="btn btn-primary mt-6 w-full"
             >

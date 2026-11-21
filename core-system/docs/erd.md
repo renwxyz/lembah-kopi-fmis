@@ -273,3 +273,26 @@ erDiagram
     }
 ```
 
+## Schema Titik Patokan Peta (`000007`)
+
+Migration `000007` menambahkan satu tabel independen untuk pin bernama (landmark) di peta dashboard. Migration ini sekaligus membuat pin utama `PTK-LEMBAH-KOPI`.
+
+```mermaid
+erDiagram
+    TITIK_PATOKAN {
+        varchar id_patokan PK
+        varchar nama
+        varchar kategori
+        double latitude
+        double longitude
+        varchar keterangan
+        timestamptz created_at
+        timestamptz updated_at
+    }
+```
+
+`kategori`: `UTAMA`, `DESA`, `IBADAH`, `PENDIDIKAN`, `PEMERINTAHAN`, `KESEHATAN`, `JALAN`, `LAINNYA`. Koordinat dibatasi ke wilayah Indonesia (lintang -11,5 sampai 6,5; bujur 94 sampai 142) untuk menangkap lintang dan bujur yang tertukar.
+
+### Titik patokan impor OpenStreetMap (`000008`)
+
+Migration `000008` hanya mengisi data (tidak mengubah schema): 47 titik bernama dari OpenStreetMap dalam radius 6 km dari Lembah Kopi (desa/dusun, sekolah, masjid, kantor desa/kecamatan, polsek, stasiun, puncak, Curug Cipendok). Konvensi `id_patokan` untuk titik ini: `PTK-OSM-<n|w|r><nomor objek OSM>` (n = node, w = way, r = relation). Dashboard memakai awalan itu untuk menampilkan "Sumber data: OpenStreetMap" dan atribusi "© OpenStreetMap contributors" (syarat lisensi ODbL). Tidak ada kolom `sumber` di tabel; awalan id adalah satu-satunya penanda. Data dibuat oleh `core-system/scripts/osm-patokan/ambil-patokan-osm.mjs` (aturan penyaringan ada di skrip itu). `down` hanya menghapus baris berawalan `PTK-OSM-`.

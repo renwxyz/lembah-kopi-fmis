@@ -16,8 +16,16 @@ import { Button } from "@/components/ui/button";
 import { geoJsonPolygonToLatLngs } from "@/lib/gis";
 import type { Lahan } from "../types";
 import { MAP_COLORS } from "@/lib/map-colors";
+import { GLODOGAN_CENTER } from "@/lib/map-defaults";
+import { useLandmarks } from "@/features/patokan/hooks";
+import { LandmarkMarkers } from "@/features/patokan/components/landmark-markers";
+import {
+  MAP_MAX_ZOOM,
+  SATELLITE_MAX_NATIVE_ZOOM,
+  SATELLITE_TILE_URL,
+} from "@/lib/map-tiles";
 
-const DEFAULT_CENTER: [number, number] = [-7.3308, 110.0055]; // Glodogan, Temanggung
+const DEFAULT_CENTER = GLODOGAN_CENTER;
 
 interface MapClickHandlerProps {
   onAddPoint: (point: [number, number]) => void;
@@ -111,6 +119,7 @@ export default function LahanDrawingMap({
   otherLands = [],
   disabled = false,
 }: LahanDrawingMapProps) {
+  const { data: landmarks = [] } = useLandmarks();
   const initialCenter = useMemo<[number, number]>(() => {
     if (points.length > 0) return points[0];
     const firstOther = otherLands.find((l) => l.latitude != null && l.longitude != null);
@@ -143,19 +152,21 @@ export default function LahanDrawingMap({
         center={initialCenter}
         zoom={16}
         minZoom={3}
-        maxZoom={22}
+        maxZoom={MAP_MAX_ZOOM}
         scrollWheelZoom={true}
         zoomControl={false}
         attributionControl={false}
         className="h-full w-full !rounded-none"
       >
         <TileLayer
-          url="https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
-          maxZoom={22}
-          maxNativeZoom={19}
+          url={SATELLITE_TILE_URL}
+          maxZoom={MAP_MAX_ZOOM}
+          maxNativeZoom={SATELLITE_MAX_NATIVE_ZOOM}
         />
 
         <MapClickHandler onAddPoint={handleAddPoint} disabled={disabled} />
+        {/* Patokan hanya sebagai acuan posisi: tidak interaktif agar tidak menghalangi klik titik poligon. */}
+        <LandmarkMarkers landmarks={landmarks} interactive={false} />
         <MapBoundsController points={points} initialPoints={points} />
         <MapZoomControls />
 

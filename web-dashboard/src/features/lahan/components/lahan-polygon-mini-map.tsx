@@ -7,6 +7,12 @@ import { SafeMapContainer } from "@/components/ui/safe-map-container";
 import { geoJsonPolygonToLatLngs, calculatePolygonCentroid } from "@/lib/gis";
 import type { Lahan } from "../types";
 import { MAP_COLORS } from "@/lib/map-colors";
+import { GLODOGAN_CENTER } from "@/lib/map-defaults";
+import {
+  MAP_MAX_ZOOM,
+  SATELLITE_MAX_NATIVE_ZOOM,
+  SATELLITE_TILE_URL,
+} from "@/lib/map-tiles";
 
 export interface LahanPolygonMiniMapProps {
   lahan: Lahan;
@@ -26,7 +32,7 @@ export default function LahanPolygonMiniMap({ lahan }: LahanPolygonMiniMapProps)
     if (lahan.latitude != null && lahan.longitude != null) {
       return [lahan.latitude, lahan.longitude] as [number, number];
     }
-    return [-7.3308, 110.0055] as [number, number];
+    return GLODOGAN_CENTER;
   }, [polygonCoords, lahan.latitude, lahan.longitude]);
 
   return (
@@ -35,16 +41,16 @@ export default function LahanPolygonMiniMap({ lahan }: LahanPolygonMiniMapProps)
         center={centroid}
         zoom={17}
         minZoom={4}
-        maxZoom={22}
+        maxZoom={MAP_MAX_ZOOM}
         scrollWheelZoom={false}
         zoomControl={false}
         attributionControl={false}
         className="h-full w-full !rounded-none"
       >
         <TileLayer
-          url="https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
-          maxZoom={22}
-          maxNativeZoom={19}
+          url={SATELLITE_TILE_URL}
+          maxZoom={MAP_MAX_ZOOM}
+          maxNativeZoom={SATELLITE_MAX_NATIVE_ZOOM}
         />
 
         {polygonCoords.length >= 3 && (

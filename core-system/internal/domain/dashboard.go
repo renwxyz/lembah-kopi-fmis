@@ -33,6 +33,55 @@ type DashboardMapLand struct {
 	AreaM2      *float64        `json:"luas_m2,omitempty"`
 	TreeCount   int             `json:"total_pohon"`
 	Polygon     json.RawMessage `json:"polygon_geom,omitempty"`
+
+	// Ringkasan agronomi per lahan untuk lapisan warna di peta dashboard.
+	// ActivePests hanya memuat serangan yang belum TERKENDALI, maksimal MapLandPestLimit
+	// (terparah dulu); jumlah sebenarnya ada di ActivePestCount.
+	ActivePests        []DashboardLandPest         `json:"hama_aktif"`
+	ActivePestCount    int                         `json:"jumlah_hama_aktif"`
+	PestHistoryCount   int                         `json:"jumlah_riwayat_hama"`
+	LastFertilization  *DashboardLandFertilization `json:"pemupukan_terakhir"`
+	FertilizationCount int                         `json:"jumlah_pemupukan"`
+	LastSoil           *DashboardLandSoil          `json:"tanah_terakhir"`
+	Varieties          []DashboardLandVariety      `json:"varietas"`
+}
+
+// MapLandPestLimit membatasi jumlah serangan aktif yang dirinci per lahan pada payload peta.
+const MapLandPestLimit = 3
+
+// DashboardLandPest adalah satu serangan hama/penyakit yang belum terkendali.
+type DashboardLandPest struct {
+	IncidentID  string           `json:"id_insiden"`
+	PestDisease string           `json:"jenis_hama_penyakit"`
+	Severity    TingkatSerangan  `json:"tingkat_serangan"`
+	Status      StatusPenanganan `json:"status_penanganan"`
+	FoundAt     time.Time        `json:"tanggal_ditemukan"`
+	Action      *string          `json:"tindakan_penanganan,omitempty"`
+}
+
+// DashboardLandFertilization adalah pemupukan terakhir pada sebuah lahan.
+type DashboardLandFertilization struct {
+	AppliedAt  time.Time `json:"tanggal_aplikasi"`
+	Fertilizer string    `json:"jenis_pupuk"`
+	DoseKG     float64   `json:"dosis_kg"`
+}
+
+// DashboardLandSoil adalah pengukuran kondisi tanah terakhir pada sebuah lahan.
+type DashboardLandSoil struct {
+	MeasuredAt   time.Time `json:"tanggal_ukur"`
+	PH           *float64  `json:"ph_tanah"`
+	Moisture     *float64  `json:"kelembapan"`
+	TemperatureC *float64  `json:"suhu_celsius"`
+	Nitrogen     *int      `json:"n_value"`
+	Phosphorus   *int      `json:"p_value"`
+	Potassium    *int      `json:"k_value"`
+	EC           *int      `json:"ec_value"`
+}
+
+// DashboardLandVariety adalah jumlah pohon per varietas pada sebuah lahan.
+type DashboardLandVariety struct {
+	Variety   string `json:"varietas"`
+	TreeCount int    `json:"jumlah_pohon"`
 }
 
 type DashboardBatch struct {

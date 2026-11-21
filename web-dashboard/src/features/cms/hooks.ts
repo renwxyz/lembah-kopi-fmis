@@ -1,26 +1,32 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   createCmsAgenda,
+  createCmsArticle,
   createCmsGalleryPhoto,
   createCmsMedia,
   createCmsProduct,
   deleteCmsAgenda,
+  deleteCmsArticle,
   deleteCmsGalleryPhoto,
   deleteCmsMedia,
   deleteCmsProduct,
   getCmsAgenda,
+  getCmsArticle,
+  getCmsArticles,
   getCmsGallery,
   getCmsMedia,
   getCmsProducts,
   getCmsSettings,
   setCmsMediaVisible,
   updateCmsAgenda,
+  updateCmsArticle,
   updateCmsGalleryPhoto,
   updateCmsProduct,
   updateCmsSettings,
   uploadCmsImage,
 } from "./api";
-import type { Agenda, CoffeeProduct, GalleryPhoto, SiteSettings } from "./types";
+import { ARTICLE_DETAIL_QUERY_OPTIONS } from "./article-query";
+import type { Agenda, ArticleInput, CmsImageFolder, CoffeeProduct, GalleryPhoto, SiteSettings } from "./types";
 
 export const cmsKeys = {
   all: ["cms"] as const,
@@ -29,6 +35,8 @@ export const cmsKeys = {
   media: () => [...cmsKeys.all, "media"] as const,
   agenda: () => [...cmsKeys.all, "agenda"] as const,
   gallery: () => [...cmsKeys.all, "gallery"] as const,
+  articles: () => [...cmsKeys.all, "articles"] as const,
+  article: (id: string) => [...cmsKeys.articles(), id] as const,
 };
 
 // Upload hook
@@ -38,7 +46,7 @@ export function useUploadCmsImage() {
       folder,
       file,
     }: {
-      folder: "hero" | "produk" | "galeri";
+      folder: CmsImageFolder;
       file: File;
     }) => uploadCmsImage(folder, file),
   });
@@ -217,6 +225,55 @@ export function useDeleteCmsGalleryPhoto() {
     mutationFn: (id: string) => deleteCmsGalleryPhoto(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: cmsKeys.gallery() });
+    },
+  });
+}
+
+// Article Hooks
+export function useCmsArticles() {
+  return useQuery({
+    queryKey: cmsKeys.articles(),
+    queryFn: getCmsArticles,
+  });
+}
+
+/** Memuat satu artikel lengkap untuk editor; tidak aktif bila id null (artikel baru). */
+export function useCmsArticle(id: string | null) {
+  return useQuery({
+    queryKey: cmsKeys.article(id ?? ""),
+    queryFn: () => getCmsArticle(id as string),
+    enabled: id !== null,
+    ...ARTICLE_DETAIL_QUERY_OPTIONS,
+  });
+}
+
+export function useCreateCmsArticle() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (data: ArticleInput) => createCmsArticle(data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: cmsKeys.articles() });
+    },
+  });
+}
+
+export function useUpdateCmsArticle() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, data }: { id: string; data: ArticleInput }) => updateCmsArticle(id, data),
+    onSuccess: () => {
+      // Awalan kunci yang sama meng-invalidasi daftar dan detail artikel sekaligus.
+      queryClient.invalidateQueries({ queryKey: cmsKeys.articles() });
+    },
+  });
+}
+
+export function useDeleteCmsArticle() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => deleteCmsArticle(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: cmsKeys.articles() });
     },
   });
 }

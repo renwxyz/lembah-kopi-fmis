@@ -39,6 +39,8 @@ tags:
     description: Ringkasan operasional dan data spasial dasbor
   - name: Community Public
     description: Konten beranda situs publik web-compro (tanpa autentikasi)
+  - name: Patokan
+    description: Titik patokan (pin bernama) di peta dashboard
   - name: CMS
     description: Pengelolaan konten community profile. SUPER_ADMIN dan ADMIN_KELOMPOK_TANI dapat membaca, menambah, dan mengubah; operasi DELETE khusus SUPER_ADMIN.
 security:
@@ -2155,6 +2157,59 @@ paths:
       responses:
         "200": {description: Status tayang diubah.}
         "404": {$ref: "#/components/responses/NotFound"}
+  /api/v1/patokan:
+    get:
+      tags: [Patokan]
+      operationId: listLandmarks
+      summary: Daftar titik patokan di peta (pin utama lebih dulu)
+      responses:
+        "200":
+          description: Daftar titik patokan.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: {$ref: "#/components/schemas/Landmark"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+    post:
+      tags: [Patokan]
+      operationId: createLandmark
+      summary: Tambah titik patokan
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/LandmarkRequest"}
+      responses:
+        "201": {description: Titik patokan ditambahkan.}
+        "400": {$ref: "#/components/responses/InvalidRequest"}
+  /api/v1/patokan/{id}:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    put:
+      tags: [Patokan]
+      operationId: updateLandmark
+      summary: Ubah atau pindahkan titik patokan
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/LandmarkRequest"}
+      responses:
+        "200": {description: Titik patokan diperbarui.}
+        "400": {$ref: "#/components/responses/InvalidRequest"}
+        "404": {$ref: "#/components/responses/NotFound"}
+    delete:
+      tags: [Patokan]
+      operationId: deleteLandmark
+      summary: Hapus titik patokan (SUPER_ADMIN)
+      responses:
+        "204": {description: Titik patokan dihapus.}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
   /api/v1/cms/agenda:
     get:
       tags: [CMS]
@@ -3475,6 +3530,49 @@ components:
                 type: object
                 nullable: true
                 description: GeoJSON Polygon geometry
+              hama_aktif:
+                type: array
+                description: Serangan hama/penyakit yang belum TERKENDALI, maksimal 3, terparah dulu.
+                items:
+                  type: object
+                  properties:
+                    id_insiden: {type: string}
+                    jenis_hama_penyakit: {type: string}
+                    tingkat_serangan: {type: string, enum: [RINGAN, SEDANG, BERAT]}
+                    status_penanganan: {type: string, enum: [TERDETEKSI, DALAM_PENANGANAN]}
+                    tanggal_ditemukan: {type: string, format: date-time}
+                    tindakan_penanganan: {type: string, nullable: true}
+              jumlah_hama_aktif: {type: integer, description: Jumlah sebenarnya serangan aktif (bisa lebih dari isi hama_aktif).}
+              jumlah_riwayat_hama: {type: integer}
+              pemupukan_terakhir:
+                type: object
+                nullable: true
+                properties:
+                  tanggal_aplikasi: {type: string, format: date-time}
+                  jenis_pupuk: {type: string}
+                  dosis_kg: {type: number}
+              jumlah_pemupukan: {type: integer}
+              tanah_terakhir:
+                type: object
+                nullable: true
+                description: Pengukuran kondisi tanah terbaru pada lahan.
+                properties:
+                  tanggal_ukur: {type: string, format: date-time}
+                  ph_tanah: {type: number, nullable: true}
+                  kelembapan: {type: number, nullable: true}
+                  suhu_celsius: {type: number, nullable: true}
+                  n_value: {type: integer, nullable: true}
+                  p_value: {type: integer, nullable: true}
+                  k_value: {type: integer, nullable: true}
+                  ec_value: {type: integer, nullable: true}
+              varietas:
+                type: array
+                description: Jumlah pohon per varietas, terbanyak dulu.
+                items:
+                  type: object
+                  properties:
+                    varietas: {type: string}
+                    jumlah_pohon: {type: integer}
         batch_aktif:
           type: array
           items:
@@ -3513,6 +3611,23 @@ components:
               varietas: {type: string}
               berat_ceri_kg: {type: number}
               status_alokasi: {type: string}
+    LandmarkRequest:
+      type: object
+      required: [nama, latitude, longitude]
+      properties:
+        nama: {type: string, maxLength: 100, example: Masjid Al-Ikhlas}
+        kategori: {type: string, enum: [UTAMA, DESA, IBADAH, PENDIDIKAN, PEMERINTAHAN, KESEHATAN, JALAN, LAINNYA], default: LAINNYA}
+        latitude: {type: number, minimum: -11.5, maximum: 6.5, example: -7.352097}
+        longitude: {type: number, minimum: 94, maximum: 142, example: 109.102287}
+        keterangan: {type: string, maxLength: 300}
+    Landmark:
+      allOf:
+        - $ref: "#/components/schemas/LandmarkRequest"
+        - type: object
+          properties:
+            id_patokan: {type: string, example: PTK-LEMBAH-KOPI}
+            created_at: {type: string, format: date-time}
+            updated_at: {type: string, format: date-time}
     CmsUploadedImage:
       type: object
       properties:

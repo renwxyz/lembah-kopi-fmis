@@ -5,6 +5,9 @@ import { usePathname } from "next/navigation";
 import { Menu, User } from "lucide-react";
 import { useSession } from "@/features/auth/hooks/use-session";
 import { ChangePasswordDialog } from "@/features/auth/components/change-password-dialog";
+import { PRODUKSI_SEGERA_HADIR } from "@/lib/feature-flags";
+
+const SEGERA_HADIR_SUBTITLE = "Fitur ini akan tersedia pada tahap berikutnya";
 
 interface HeaderProps {
   onMenuClick: () => void;
@@ -36,16 +39,20 @@ export function Header({ onMenuClick }: HeaderProps) {
       };
     }
     if (pathname?.startsWith("/dashboard/panen")) {
-      return {
-        title: "Pencatatan Hasil Panen Ceri",
-        subtitle: "Timbangan ceri harian dan sortasi petik merah vs pelangi",
-      };
+      return PRODUKSI_SEGERA_HADIR
+        ? { title: "Panen Ceri", subtitle: SEGERA_HADIR_SUBTITLE }
+        : {
+            title: "Pencatatan Hasil Panen Ceri",
+            subtitle: "Timbangan ceri harian dan sortasi petik merah vs pelangi",
+          };
     }
     if (pathname?.startsWith("/dashboard/batch")) {
-      return {
-        title: "Pascaproses & Tracking Batch",
-        subtitle: "Rantai olah fermentasi, drying, hingga rendemen green bean kering",
-      };
+      return PRODUKSI_SEGERA_HADIR
+        ? { title: "Pascaproses & Batch", subtitle: SEGERA_HADIR_SUBTITLE }
+        : {
+            title: "Pascaproses & Tracking Batch",
+            subtitle: "Rantai olah fermentasi, drying, hingga rendemen green bean kering",
+          };
     }
     if (pathname?.startsWith("/dashboard/audit-log")) {
       return {
@@ -54,10 +61,12 @@ export function Header({ onMenuClick }: HeaderProps) {
       };
     }
     if (pathname?.startsWith("/dashboard/traceability")) {
-      return {
-        title: "Matriks Penelusuran Asal Lahan",
-        subtitle: "Verifikasi silsilah kebun, elevasi, varietas, dan komposisi batch",
-      };
+      return PRODUKSI_SEGERA_HADIR
+        ? { title: "Traceability", subtitle: SEGERA_HADIR_SUBTITLE }
+        : {
+            title: "Matriks Penelusuran Asal Lahan",
+            subtitle: "Verifikasi silsilah kebun, elevasi, varietas, dan komposisi batch",
+          };
     }
     if (pathname?.startsWith("/dashboard/cms")) {
       return {

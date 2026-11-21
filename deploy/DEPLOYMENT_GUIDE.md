@@ -90,6 +90,26 @@ Container yang akan berjalan:
 
 ---
 
+### Migrasi database pada server yang sudah berjalan
+
+Skrip `docker/init-db.sh` hanya berjalan saat volume database **masih kosong** (deploy pertama). Bila database sudah berisi data lalu ada migrasi baru, terapkan berkas migrasinya secara manual. Saat ini migrasi yang perlu diterapkan pada server lama adalah `000009_add_artikel` (fitur Artikel) lalu `000010_artikel_slug_dikunci` (kunci alamat artikel). Keduanya hanya menambah tabel atau kolom baru dan aman dijalankan ulang; terapkan **berurutan**:
+
+```bash
+docker exec lembah_kopi_prod_db psql -U postgres -d lembah_kopi_prod -v ON_ERROR_STOP=1 \
+  -f /docker-migrations/000009_add_artikel.up.sql \
+  -f /docker-migrations/000010_artikel_slug_dikunci.up.sql
+```
+
+*(Sesuaikan `-U` dan `-d` jika `POSTGRES_USER` / `POSTGRES_DB` di `.env.production` berbeda.)* Migrasi ini **WAJIB diterapkan sebelum** membangun ulang container `core-system` (jangan sesudahnya). Setelah itu bangun ulang `core-system`, `dashboard`, dan `compro`. Pastikan tabelnya ada dan memuat kolom `slug_dikunci` dengan `docker exec lembah_kopi_prod_db psql -U postgres -d lembah_kopi_prod -c "\d cms_artikel"`. Bila terlanjur terlambat, beranda tetap tampil (bagian Artikel hanya dilewati dan galatnya dicatat di log API), tetapi halaman `/artikel` menampilkan galat dan tab Artikel di dashboard tidak bisa memuat daftar sampai migrasi diterapkan. **Jangan** memakai `down -v` atau `make db-reset`: keduanya menghapus seluruh data.
+
+Artikel contoh dari `go run ./cmd/seed-cms-demo` hanya terisi di database tempat perintah itu dijalankan; database produksi tidak otomatis berisi artikel.
+
+### Pembersih foto yatim
+
+API membersihkan foto di MinIO yang diunggah tetapi tidak pernah dipakai konten mana pun (foto hero, produk, galeri, header dan gambar artikel). Pembersih berjalan sekali sehari (pertama kali 10 menit setelah API menyala) dan hanya menghapus foto yang **tidak dirujuk** konten mana pun **dan** sudah lebih tua dari **7 hari**. Ia membatalkan diri tanpa menghapus apa pun bila hasilnya janggal (tidak ada rujukan sama sekali, atau lebih dari separuh foto tampak yatim). Matikan dengan `CMS_ORPHAN_CLEANUP=off` pada environment container `core-system`. Untuk melihat apa yang akan dibersihkan tanpa menghapus (dry-run) atau menjalankannya manual: `go run ./cmd/cms-orphans` (tambahkan `-hapus` untuk benar-benar menghapus). Hasil tiap pemindaian tercatat di log API.
+
+---
+
 ## 👤 5. Inisiasi Akun Super Admin Produksi
 
 Karena mode produksi (`APP_ENV=production` / `SKIP_TEST_SEEDS=true`) melewati akun seed bawaan, buat akun Super Admin pertama Anda menggunakan CLI bawaan yang aman:

@@ -173,6 +173,8 @@ Jika sewaktu-waktu data database perlu di-reset atau dimigrasikan ulang:
   4. `000004_extend_harvest_batch_traceability.up.sql` (Batch panen, pascaproses, dan penelusuran QR)
   5. `000005_add_audit_log.up.sql` (Tabel `log_audit` untuk audit trail)
   6. `000006_add_cms.up.sql` (Community Profile + CMS: pengaturan situs, produk kopi, media embed, agenda, galeri)
+  7. `000007_add_titik_patokan.up.sql` (titik patokan/pin bernama di peta dashboard; sudah berisi pin utama "Lembah Kopi")
+  8. `000008_add_patokan_osm.up.sql` (47 titik patokan hasil impor OpenStreetMap dalam radius 6 km; id berawalan `PTK-OSM-`)
 
 > **Database yang sudah berjalan:** init script hanya jalan saat volume baru dibuat. Terapkan migrasi baru secara manual:
 > `docker exec -i lembah_kopi_db psql -U postgres -d lembah_kopi_db -f /docker-migrations/000006_add_cms.up.sql`
@@ -187,6 +189,10 @@ Berikut rangkuman fitur yang sudah aktif dan terintegrasi:
    * Statistik ringkasan (Total Lahan, Petani, Batch Aktif, Estimasi Panen).
    * **Peta GIS Interaktif**: Render poligon lahan nyata via PostGIS GeoJSON & Leaflet, auto-bounds camera, tooltip detail lahan & pemilik.
    * Tabel batch aktif & daftar aktivitas terbaru.
+   * **Lapisan highlight peta** (tombol di kanan peta): *Ringkasan* (semua info saat hover), *Hama*, *Pemupukan*, *Tanah*. Tiap mode mewarnai poligon tembus pandang berikut legenda dan jumlah lahan; hover (atau ketuk di layar sentuh) menampilkan rinciannya. Data per lahan datang dari `GET /dashboard/overview` (`map_lahan[]`: `hama_aktif`, `pemupukan_terakhir`, `tanah_terakhir`, `varietas`, dst.; query di `repository/postgres/dashboard_land_summary.go`). Logika warna ada di `web-dashboard/src/features/dashboard/map-layers.ts`.
+   * Ambang di `map-layers.ts` adalah **asumsi awal** yang perlu dikonfirmasi pendamping agronomi: pemupukan segar ≤ 90 hari dan lama > 180 hari; pH tanah ideal 5,5–6,5; status "Berisiko tertular" = tepi lahan ≤ 200 m dari lahan yang terserang aktif (perkiraan jarak saja, bukan model penyebaran hama).
+   * **Titik patokan (pin bernama seperti Google Maps)**: pin merah "Lembah Kopi" (`PTK-LEMBAH-KOPI`, dibuat oleh migrasi 000007) dan pin tambahan berwarna menurut jenis (desa, ibadah, pendidikan, pemerintahan, kesehatan, jalan, lainnya). Tombol **Patokan** (tampil/sembunyi) dan **Tambah** (klik lokasi di peta, isi nama dan jenis) ada di kanan peta Ringkasan; klik pin untuk **Ubah**, **Pindahkan** (seret pin), **Hapus** (hanya SUPER_ADMIN), serta tautan "Buka di Google Maps" dan "Petunjuk arah". Pin biasa baru tampil dari zoom 14 dan labelnya dari zoom 15; pin utama selalu tampil dan berlabel. **47 pin bawaan berasal dari OpenStreetMap** (migrasi 000008, id `PTK-OSM-...`): popup-nya menyebut "Sumber data: OpenStreetMap" dengan tautan ke objek aslinya, dan peta menampilkan atribusi "© OpenStreetMap contributors" selama pin itu tampil (wajib oleh lisensi ODbL; jangan dihapus). Data tempat Google Maps sengaja TIDAK dipakai karena syarat layanannya melarang menyalin Places ke database sendiri dan menampilkannya di peta lain. Cakupan OpenStreetMap di desa terbatas (tidak ada puskesmas, warung, atau jembatan bernama); pengurus menambah/memperbaiki lewat tombol Tambah/Ubah. Memperbarui impor: jalankan `node core-system/scripts/osm-patokan/ambil-patokan-osm.mjs --out=<berkas migrasi baru>` lalu periksa hasilnya. Pin juga tampil (tanpa bisa diklik) di peta gambar lahan. API: `GET/POST /patokan`, `PUT/DELETE /patokan/{id}` (butuh login; belum ada di situs publik). Isi pin diketik pengguna dan ditulis sebagai HTML ke peta, sehingga selalu lewat `escapeHtml` di `web-dashboard/src/features/patokan/landmark-pins.ts` (ada tesnya). Koordinat dibatasi wilayah Indonesia untuk menangkap lintang/bujur tertukar.
+   * Posisi awal semua peta ada di `web-dashboard/src/lib/map-defaults.ts` (Lembah Glodogan, Banyumas). Nilai ini hanya dipakai saat belum ada lahan; bila sudah ada, peta otomatis mengikuti lokasi poligon lahan yang tersimpan.
 2. **Modul Manajemen Lahan (`/dashboard/lahan`)**:
    * Menampilkan daftar lahan terdaftar beserta status sertifikasi dan luas area.
    * **Modal Tambah Lahan**: Dialog form terintegrasi validasi Zod & dropdown pemilihan petani dari database.
@@ -200,9 +206,20 @@ Berikut rangkuman fitur yang sudah aktif dan terintegrasi:
    * Dicatat lewat middleware `audit_middleware.go`. API: `GET /api/v1/audit-log` dengan filter `q`, `username`, `aksi`, `resource`, `from`, `to`, plus paginasi.
 6. **Community Profile + CMS (backend saja; UI dashboard & `web-compro` menyusul)**:
    * Publik tanpa auth: `GET /api/v1/public/home` (hero, about, kontak, produk, media tayang, maks. 3 agenda mendatang, maks. 8 foto galeri; ber-header `Cache-Control`).
-   * CMS (`/api/v1/cms/*`): pengaturan situs, produk kopi, media embed YouTube/Instagram (cukup tempel URL), agenda, galeri, dan `POST /cms/upload` (JPG/PNG maks. 10 MB, koreksi EXIF, maks. 1600 px, disimpan WebP di MinIO).
+   * CMS (`/api/v1/cms/*`): pengaturan situs, produk kopi, media embed YouTube/Instagram (cukup tempel URL), agenda, galeri, dan `POST /cms/upload` (JPG/PNG maks. 10 MB, koreksi EXIF, maks. 1600 px, disimpan WebP di MinIO). Satu-satunya kolom unggah berkas di dashboard adalah komponen `ImageUploadField` (`web-dashboard/src/features/cms/components/image-upload-field.tsx`, dipakai di Profil & Hero, Katalog Kopi, dan Galeri Foto). Kolom ini bisa dipilih lewat tombol atau **diseret dan dilepas** (satu foto per kolom; berkas lain diabaikan dengan pemberitahuan). Aturan format/ukuran ada di `features/cms/image-upload.ts` (ada tesnya). Selama kolom tampil, foto yang dilepas di luar kotak dicegat agar browser tidak berpindah ke foto itu dan membuang isian formulir. Komponen unggah baru sebaiknya memakai ulang komponen ini, bukan membuat input berkas sendiri.
    * Hak akses: `SUPER_ADMIN` dan `ADMIN_KELOMPOK_TANI` dapat membaca/menambah/mengubah. Semua operasi `DELETE` CMS khusus `SUPER_ADMIN`. Admin dapat menyembunyikan media lewat `PUT /cms/media/{id}/tampil`.
    * Jalankan MinIO: `make minio` (API `:9000`, console `:9001`).
+   * **Data contoh CMS** (untuk demo, agar seksi publik tidak kosong): dari folder `core-system`, jalankan
+     `go run ./cmd/seed-cms-demo -password "<kata sandi superadmin>"`. Alat ini login ke API, mengunggah foto ilustrasi
+     buatan sendiri, lalu mengisi profil, 4 produk, 3 video YouTube, 4 agenda, dan 6 foto galeri. Konten yang sudah ada
+     tidak ditimpa. ID yang dibuat dicatat di `core-system/seed-cms-demo.status.json`; hapus bersih dengan
+     `go run ./cmd/seed-cms-demo -password "..." -hapus` (profil dikembalikan seperti semula). Instagram tidak diisi karena
+     butuh tautan postingan asli: tempel lewat tab Media Embed.
+7. **Fitur produksi berstatus "Segera Hadir"** (permintaan dosen pada rapat 21 Nov 2026):
+   * Saklar: `web-dashboard/src/lib/feature-flags.ts` → `PRODUKSI_SEGERA_HADIR`. Bernilai `true`: menu Panen Ceri,
+     Pascaproses & Batch, dan Traceability bertanda "Segera" dan tidak bisa diklik; halamannya (juga bila dibuka lewat URL)
+     diganti kartu "Segera Hadir"; widget panen/batch di Ringkasan dan tab Riwayat Panen di detail lahan ikut disembunyikan/ditandai.
+   * Ubah ke `false` lalu bangun ulang dashboard untuk mengaktifkan kembali. Kode fitur tidak dihapus.
 
 ---
 
@@ -222,6 +239,14 @@ Berikut rangkuman fitur yang sudah aktif dan terintegrasi:
 * **Penyebab**: PostGIS mengekspor GeoJSON dalam format `[Longitude, Latitude]`, sedangkan Leaflet membutuhkan `[Latitude, Longitude]`.
 * **Solusi**: Selalu gunakan pembalik koordinat `[coord[1], coord[0]]` seperti yang sudah diimplementasikan di `dashboard-map.tsx`.
 
+### Q5: Peta satelit menampilkan kotak abu-abu bertulis "Map data not yet available" saat di-zoom
+* **Penyebab**: Esri World Imagery tidak punya citra asli di zoom 19 untuk area Desa Glodogan (zoom 17 dan 18 ada). Ini bukan galat aplikasi.
+* **Solusi**: `web-dashboard/src/lib/map-tiles.ts` membatasi `SATELLITE_MAX_NATIVE_ZOOM = 18`; Leaflet lalu memperbesar tile zoom 18 sampai zoom 22. Semua peta memakai konstanta ini. Jangan dinaikkan tanpa mengecek ulang tile ke server Esri.
+
+### Q6: Situs publik (`:3001`) tidak menampilkan konten CMS yang baru diubah
+* **Penyebab**: Halaman memakai ISR (`revalidate = 60`), sehingga perubahan baru terlihat setelah kunjungan berikutnya melewati 60 detik. Pada 21 Nov 2026 container yang sudah berjalan 19 jam sempat berhenti menyegarkan cache sama sekali (selalu `x-nextjs-cache: HIT`).
+* **Solusi**: `docker restart lembah_kopi_compro`, lalu muat halaman dua kali. Penyebab macetnya cache belum diketahui.
+
 ---
 
 ## 9. Menjalankan Pengujian (Testing)
@@ -232,3 +257,4 @@ make test
 ```
 * Backend Go: Menjalankan unit tests pada router, service, dan handler (`go test -v ./...`).
 * Frontend Next.js: Menjalankan pemeriksaan tipe data TypeScript (`npm run typecheck`).
+* Logika lapisan peta (`web-dashboard/src/features/dashboard/map-layers.test.ts`): `npm test` di folder `web-dashboard`. Memakai pengujian bawaan Node dan butuh Node 22.18 atau lebih baru (container produksi tidak menjalankannya).

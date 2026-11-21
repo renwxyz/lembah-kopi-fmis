@@ -6,6 +6,7 @@ import {
   Coffee,
   Globe,
   Image as ImageIcon,
+  Newspaper,
   Settings,
   Video,
 } from "lucide-react";
@@ -14,11 +15,20 @@ import { ProductsManager } from "@/features/cms/components/products-manager";
 import { MediaManager } from "@/features/cms/components/media-manager";
 import { AgendaManager } from "@/features/cms/components/agenda-manager";
 import { GalleryManager } from "@/features/cms/components/gallery-manager";
+import { ArticlesManager } from "@/features/cms/components/articles-manager";
 
-type CmsTab = "settings" | "products" | "media" | "agenda" | "gallery";
+type CmsTab = "settings" | "products" | "media" | "agenda" | "gallery" | "articles";
 
 export default function CmsPage() {
   const [activeTab, setActiveTab] = useState<CmsTab>("settings");
+  // true bila editor artikel punya perubahan belum disimpan; pindah tab harus dikonfirmasi.
+  const [articleDirty, setArticleDirty] = useState(false);
+
+  const handleTabChange = (next: CmsTab) => {
+    if (next === activeTab) return;
+    if (articleDirty && !confirm("Ada artikel yang belum disimpan. Pindah tab dan buang perubahan?")) return;
+    setActiveTab(next);
+  };
 
   const tabs = [
     {
@@ -51,6 +61,12 @@ export default function CmsPage() {
       icon: ImageIcon,
       desc: "Dokumentasi Aktivitas Tani",
     },
+    {
+      id: "articles" as CmsTab,
+      label: "Artikel",
+      icon: Newspaper,
+      desc: "Laporan & Cerita Ladang",
+    },
   ];
 
   return (
@@ -70,7 +86,7 @@ export default function CmsPage() {
             Manajemen Konten Publik
           </h1>
           <p className="text-xs text-text-muted">
-            Kelola profil kelompok tani, showcase produk kopi, agenda, video, dan dokumentasi foto untuk website publik.
+            Kelola profil kelompok tani, showcase produk kopi, agenda, video, dokumentasi foto, dan artikel untuk website publik.
           </p>
         </div>
       </div>
@@ -83,7 +99,7 @@ export default function CmsPage() {
             <button
               key={tab.id}
               type="button"
-              onClick={() => setActiveTab(tab.id)}
+              onClick={() => handleTabChange(tab.id)}
               className={`flex items-center gap-2.5 rounded-xl px-4 py-2.5 text-xs font-bold transition whitespace-nowrap border-b-2 -mb-[2px] ${
                 isActive
                   ? "border-primary bg-surface text-coffee-900 shadow-xs"
@@ -108,6 +124,7 @@ export default function CmsPage() {
         {activeTab === "media" && <MediaManager />}
         {activeTab === "agenda" && <AgendaManager />}
         {activeTab === "gallery" && <GalleryManager />}
+        {activeTab === "articles" && <ArticlesManager onDirtyChange={setArticleDirty} />}
       </div>
     </div>
   );

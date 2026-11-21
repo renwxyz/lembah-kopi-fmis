@@ -9,6 +9,8 @@ import (
 
 	"github.com/minio/minio-go/v7"
 	"github.com/minio/minio-go/v7/pkg/credentials"
+
+	"lembah-kopi/core-system/internal/domain"
 )
 
 // Config adalah pengaturan koneksi MinIO.
@@ -67,6 +69,18 @@ func (s *MinIOStorage) Put(ctx context.Context, key, contentType string, data []
 
 func (s *MinIOStorage) Delete(ctx context.Context, key string) error {
 	return s.client.RemoveObject(ctx, s.bucket, key, minio.RemoveObjectOptions{})
+}
+
+// List mengembalikan semua file berawalan prefix beserta waktu terakhir diubah.
+func (s *MinIOStorage) List(ctx context.Context, prefix string) ([]domain.StoredObject, error) {
+	var objects []domain.StoredObject
+	for object := range s.client.ListObjects(ctx, s.bucket, minio.ListObjectsOptions{Prefix: prefix, Recursive: true}) {
+		if object.Err != nil {
+			return nil, fmt.Errorf("list objects %q: %w", prefix, object.Err)
+		}
+		objects = append(objects, domain.StoredObject{Key: object.Key, LastModified: object.LastModified})
+	}
+	return objects, nil
 }
 
 func (s *MinIOStorage) PublicURL(key string) string {

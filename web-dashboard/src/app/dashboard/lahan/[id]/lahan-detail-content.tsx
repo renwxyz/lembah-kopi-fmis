@@ -22,6 +22,7 @@ import { SoilConditionTab } from "@/features/agronomi/components/soil-condition-
 import { FertilizationTab } from "@/features/agronomi/components/fertilization-tab";
 import { PestDiseaseTab } from "@/features/agronomi/components/pest-disease-tab";
 import { HarvestTab } from "@/features/panen/components/harvest-tab";
+import { PRODUKSI_SEGERA_HADIR } from "@/lib/feature-flags";
 
 const LahanPolygonMiniMap = dynamic(
   () => import("@/features/lahan/components/lahan-polygon-mini-map"),
@@ -143,18 +144,33 @@ export function LahanDetailContent({ id }: LahanDetailContentProps) {
               Hama & Penyakit (M2.3)
             </button>
 
-            <button
-              type="button"
-              onClick={() => setActiveTab("panen")}
-              className={`flex items-center gap-2 rounded-lg px-4 py-2.5 text-xs font-semibold transition-all shrink-0 ${
-                activeTab === "panen"
-                  ? "bg-primary text-white shadow-xs"
-                  : "bg-surface text-text-muted hover:bg-cream-50 hover:text-coffee-900"
-              }`}
-            >
-              <Wheat className="h-4 w-4" />
-              Riwayat Panen (M3.1)
-            </button>
+            {PRODUKSI_SEGERA_HADIR ? (
+              <button
+                type="button"
+                disabled
+                title="Fitur ini segera hadir"
+                className="flex items-center gap-2 rounded-lg bg-surface px-4 py-2.5 text-xs font-semibold text-text-muted shrink-0 cursor-default"
+              >
+                <Wheat className="h-4 w-4" />
+                Riwayat Panen
+                <span className="rounded-full bg-warning-tint px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-warning-ink">
+                  Segera
+                </span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setActiveTab("panen")}
+                className={`flex items-center gap-2 rounded-lg px-4 py-2.5 text-xs font-semibold transition-all shrink-0 ${
+                  activeTab === "panen"
+                    ? "bg-primary text-white shadow-xs"
+                    : "bg-surface text-text-muted hover:bg-cream-50 hover:text-coffee-900"
+                }`}
+              >
+                <Wheat className="h-4 w-4" />
+                Riwayat Panen (M3.1)
+              </button>
+            )}
           </div>
 
           {/* Active Tab Panel */}

@@ -10,6 +10,8 @@ import { DashboardKpiGrid } from "@/features/dashboard/components/dashboard-kpi-
 import { DashboardActiveBatches } from "@/features/dashboard/components/dashboard-active-batches";
 import { DashboardFarmAlerts } from "@/features/dashboard/components/dashboard-farm-alerts";
 import { DashboardRecentHarvests } from "@/features/dashboard/components/dashboard-recent-harvests";
+import { DashboardProduksiSegeraHadir } from "@/features/dashboard/components/dashboard-produksi-segera-hadir";
+import { PRODUKSI_SEGERA_HADIR } from "@/lib/feature-flags";
 
 export default function DashboardPage() {
   const [isSummaryHidden, setIsSummaryHidden] = useState(false);
@@ -101,16 +103,18 @@ export default function DashboardPage() {
                     Muat Ulang
                   </Button>
 
-                  <Button
-                    asChild
-                    variant="default"
-                    className="gap-2 text-xs"
-                  >
-                    <Link href="/dashboard/panen">
-                      <Plus className="h-4 w-4" />
-                      Catat Panen
-                    </Link>
-                  </Button>
+                  {!PRODUKSI_SEGERA_HADIR && (
+                    <Button
+                      asChild
+                      variant="default"
+                      className="gap-2 text-xs"
+                    >
+                      <Link href="/dashboard/panen">
+                        <Plus className="h-4 w-4" />
+                        Catat Panen
+                      </Link>
+                    </Button>
+                  )}
                 </div>
               </div>
 
@@ -141,10 +145,14 @@ export default function DashboardPage() {
 
               {/* BATCH BERJALAN DAN PERINGATAN */}
               <div className="grid gap-6 lg:grid-cols-12">
-                <DashboardActiveBatches
-                  batches={data?.batch_aktif ?? []}
-                  isPending={overviewQuery.isPending}
-                />
+                {PRODUKSI_SEGERA_HADIR ? (
+                  <DashboardProduksiSegeraHadir />
+                ) : (
+                  <DashboardActiveBatches
+                    batches={data?.batch_aktif ?? []}
+                    isPending={overviewQuery.isPending}
+                  />
+                )}
                 <DashboardFarmAlerts
                   alerts={data?.peringatan_kebun ?? []}
                   isPending={overviewQuery.isPending}
@@ -152,10 +160,12 @@ export default function DashboardPage() {
               </div>
 
               {/* TABEL SETORAN PANEN TERBARU */}
-              <DashboardRecentHarvests
-                harvests={data?.panen_terbaru ?? []}
-                isPending={overviewQuery.isPending}
-              />
+              {!PRODUKSI_SEGERA_HADIR && (
+                <DashboardRecentHarvests
+                  harvests={data?.panen_terbaru ?? []}
+                  isPending={overviewQuery.isPending}
+                />
+              )}
             </div>
           </div>
         </div>

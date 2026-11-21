@@ -44,7 +44,13 @@ export function DashboardMapHero({
           }
         `}
       >
-        <div className="absolute inset-0 [&>*]:!h-full [&>*]:!w-full [&_.leaflet-container]:!rounded-none">
+        {/* Saat ringkasan tampil, gradasi 4rem di dasar peta (app/dashboard/page.tsx) memudarkan atribusi peta.
+            Atribusi wajib terbaca (lisensi OpenStreetMap/Esri), jadi dinaikkan di atas gradasi. */}
+        <div
+          className={`absolute inset-0 [&>*]:!h-full [&>*]:!w-full [&_.leaflet-container]:!rounded-none ${
+            isSummaryHidden ? "" : "[&_.leaflet-bottom]:!bottom-16"
+          }`}
+        >
           <DashboardMap lands={lands} />
         </div>
 

@@ -1,4 +1,4 @@
-.PHONY: help db minio db-down db-reset db-seed run-backend run-frontend run-compro docker-up docker-down test seed-prod-admin
+.PHONY: help db minio db-down db-reset db-seed run-backend run-frontend run-compro docker-up docker-down test seed-prod-admin seed-cms-demo seed-cms-demo-hapus
 
 help:
 	@echo "=========================================================="
@@ -35,7 +35,11 @@ db-seed:
 		-f /docker-migrations/000003_add_agronomy_monitoring_history.up.sql \
 		-f /docker-migrations/000004_extend_harvest_batch_traceability.up.sql \
 		-f /docker-migrations/000005_add_audit_log.up.sql \
-		-f /docker-migrations/000006_add_cms.up.sql
+		-f /docker-migrations/000006_add_cms.up.sql \
+		-f /docker-migrations/000007_add_titik_patokan.up.sql \
+		-f /docker-migrations/000008_add_patokan_osm.up.sql \
+		-f /docker-migrations/000009_add_artikel.up.sql \
+		-f /docker-migrations/000010_artikel_slug_dikunci.up.sql
 	@echo "Database successfully migrated and seeded!"
 
 db-reset:
@@ -66,8 +70,17 @@ test:
 	cd core-system && go test -v ./...
 	@echo "Checking frontend types & build..."
 	cd web-dashboard && npm run typecheck
+	@echo "Testing dashboard map layer logic..."
+	cd web-dashboard && npm test
 	@echo "Checking community profile types..."
 	cd web-compro && npm run typecheck
 
 seed-prod-admin:
 	cd core-system && go run ./cmd/seed-admin
+
+# Data contoh CMS untuk demo. Contoh: make seed-cms-demo ADMIN_PASSWORD='...'
+seed-cms-demo:
+	cd core-system && ADMIN_PASSWORD='$(ADMIN_PASSWORD)' go run ./cmd/seed-cms-demo
+
+seed-cms-demo-hapus:
+	cd core-system && ADMIN_PASSWORD='$(ADMIN_PASSWORD)' go run ./cmd/seed-cms-demo -hapus

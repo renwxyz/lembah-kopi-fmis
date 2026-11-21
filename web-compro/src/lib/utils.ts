@@ -21,3 +21,18 @@ export function formatPhoneDisplay(phone?: string | null): string {
   return `+${cleaned}`;
 }
 
+
+/**
+ * "2026-11-21" -> "21 November 2026" (locale id-ID). Dihitung di zona UTC supaya hari tidak
+ * bergeser; masukan yang bukan tanggal dikembalikan apa adanya.
+ */
+export function formatTanggal(tanggal: string): string {
+  const date = new Date(`${tanggal}T00:00:00Z`);
+  if (Number.isNaN(date.getTime())) return tanggal;
+  return date.toLocaleDateString("id-ID", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}

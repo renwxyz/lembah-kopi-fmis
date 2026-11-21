@@ -18,10 +18,11 @@ import (
 )
 
 type routerOptions struct {
-	auditHandler  *handler.AuditHandler
-	auditRecorder middleware.AuditRecorder
-	cmsHandler    *handler.CMSHandler
-	healthHandler *handler.HealthHandler
+	auditHandler    *handler.AuditHandler
+	auditRecorder   middleware.AuditRecorder
+	cmsHandler      *handler.CMSHandler
+	healthHandler   *handler.HealthHandler
+	landmarkHandler *handler.LandmarkHandler
 }
 
 // RouterOption mengonfigurasi fitur opsional router.
@@ -34,11 +35,19 @@ func WithHealthHandler(h *handler.HealthHandler) RouterOption {
 	}
 }
 
-// WithCMS mengaktifkan endpoint community profile: GET /public/home (tanpa auth)
-// dan /cms/* (SUPER_ADMIN & ADMIN; operasi hapus hanya SUPER_ADMIN).
+// WithCMS mengaktifkan endpoint community profile: GET /public/home, /public/artikel, dan
+// /public/artikel/{slug} (tanpa auth) serta /cms/* (SUPER_ADMIN & ADMIN; operasi hapus hanya SUPER_ADMIN).
 func WithCMS(cmsHandler *handler.CMSHandler) RouterOption {
 	return func(o *routerOptions) {
 		o.cmsHandler = cmsHandler
+	}
+}
+
+// WithLandmarks mengaktifkan endpoint /patokan (titik patokan di peta dashboard):
+// baca, tambah, ubah, dan hapus untuk SUPER_ADMIN & ADMIN (pin utama tidak bisa dihapus).
+func WithLandmarks(landmarkHandler *handler.LandmarkHandler) RouterOption {
+	return func(o *routerOptions) {
+		o.landmarkHandler = landmarkHandler
 	}
 }
 
@@ -132,7 +141,17 @@ func NewRouter(
 		})
 
 		if options.cmsHandler != nil {
-			r.Get("/public/home", options.cmsHandler.PublicHome)
+			// Pengaman endpoint publik terhadap pengulangan permintaan. Situs publik memanggil API dari
+			// SATU alamat IP (kontainernya), jadi batasnya sengaja longgar (30/detik, burst 120): pengunjung
+			// sah tidak ikut terblokir, pengulangan tanpa henti dari satu alamat tetap ditolak.
+			publicRateLimiter := middleware.NewIPRateLimiter(30, 120)
+			r.Group(func(r chi.Router) {
+				r.Use(publicRateLimiter.LimitHandler)
+				r.Get("/public/home", options.cmsHandler.PublicHome)
+				r.Get("/public/pengaturan", options.cmsHandler.GetPublicSettings)
+				r.Get("/public/artikel", options.cmsHandler.ListPublicArticles)
+				r.Get("/public/artikel/{slug}", options.cmsHandler.GetPublicArticle)
+			})
 		}
 
 		r.Group(func(r chi.Router) {
@@ -240,6 +259,23 @@ func NewRouter(
 					r.Get("/cms/galeri", cms.ListGallery)
 					r.Post("/cms/galeri", cms.CreateGalleryPhoto)
 					r.Put("/cms/galeri/{id}", cms.UpdateGalleryPhoto)
+
+					r.Get("/cms/artikel", cms.ListArticles)
+					r.Post("/cms/artikel", cms.CreateArticle)
+					r.Get("/cms/artikel/{id}", cms.GetArticle)
+					r.Put("/cms/artikel/{id}", cms.UpdateArticle)
+				})
+			}
+
+			if options.landmarkHandler != nil {
+				landmarks := options.landmarkHandler
+				r.Group(func(r chi.Router) {
+					r.Use(middleware.RequireRole(domain.RoleSuperAdmin, domain.RoleAdminKelompokTani))
+					r.Get("/patokan", landmarks.List)
+					r.Post("/patokan", landmarks.Create)
+					r.Put("/patokan/{id}", landmarks.Update)
+					// Admin boleh menghapus pin; pin utama dilindungi di service.
+					r.Delete("/patokan/{id}", landmarks.Delete)
 				})
 			}
 
@@ -254,6 +290,7 @@ func NewRouter(
 					r.Delete("/cms/media/{id}", cms.DeleteMedia)
 					r.Delete("/cms/agenda/{id}", cms.DeleteAgenda)
 					r.Delete("/cms/galeri/{id}", cms.DeleteGalleryPhoto)
+					r.Delete("/cms/artikel/{id}", cms.DeleteArticle)
 				}
 				r.Post("/admin", authHandler.CreateAdmin)
 				r.Post("/metode-pascaproses", processingMethodHandler.Create)

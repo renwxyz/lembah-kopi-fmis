@@ -43,7 +43,7 @@ export default function PetaniPage() {
           title="Wilayah Komunitas"
           value="Glodogan"
           icon={MapPin}
-          description="Kabupaten Temanggung, Jawa Tengah"
+          description="Kabupaten Banyumas, Jawa Tengah"
         />
       </div>
 

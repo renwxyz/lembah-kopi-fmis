@@ -21,11 +21,14 @@ import {
 import { cn } from "@/lib/utils";
 import { useLogout } from "@/features/auth/hooks/use-logout";
 import { useSession } from "@/features/auth/hooks/use-session";
+import { PRODUKSI_SEGERA_HADIR } from "@/lib/feature-flags";
 
 interface NavItem {
   name: string;
   href: string;
   icon: LucideIcon;
+  /** Menu tampil dengan tanda "Segera" dan tidak bisa diklik. */
+  comingSoon?: boolean;
 }
 
 interface NavSection {
@@ -52,9 +55,24 @@ const navSections: NavSection[] = [
   {
     title: "Produksi & Pascapanen",
     items: [
-      { name: "Panen Ceri", href: "/dashboard/panen", icon: Wheat },
-      { name: "Pascaproses & Batch", href: "/dashboard/batch", icon: Layers },
-      { name: "Traceability", href: "/dashboard/traceability", icon: QrCode },
+      {
+        name: "Panen Ceri",
+        href: "/dashboard/panen",
+        icon: Wheat,
+        comingSoon: PRODUKSI_SEGERA_HADIR,
+      },
+      {
+        name: "Pascaproses & Batch",
+        href: "/dashboard/batch",
+        icon: Layers,
+        comingSoon: PRODUKSI_SEGERA_HADIR,
+      },
+      {
+        name: "Traceability",
+        href: "/dashboard/traceability",
+        icon: QrCode,
+        comingSoon: PRODUKSI_SEGERA_HADIR,
+      },
     ],
   },
   {
@@ -148,6 +166,24 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
 
               <div className="space-y-0.5">
                 {section.items.map((item) => {
+                  if (item.comingSoon) {
+                    return (
+                      <span
+                        key={item.name}
+                        role="link"
+                        aria-disabled="true"
+                        title="Fitur ini segera hadir"
+                        className="flex min-h-10 cursor-default items-center gap-3 rounded-full px-3.5 py-2 text-sm font-semibold text-text-muted"
+                      >
+                        <item.icon className="h-4 w-4 shrink-0" />
+                        <span className="flex-1">{item.name}</span>
+                        <span className="rounded-full bg-warning-tint px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-warning-ink">
+                          Segera
+                        </span>
+                      </span>
+                    );
+                  }
+
                   const isActive =
                     item.href === "/dashboard"
                       ? pathname === "/dashboard"
