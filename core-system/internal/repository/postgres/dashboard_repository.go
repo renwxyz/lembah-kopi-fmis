@@ -69,6 +69,9 @@ func (r *dashboardRepository) GetOverview(ctx context.Context) (*domain.Dashboar
 	if err := landRows.Err(); err != nil {
 		return nil, translateDatabaseError(err)
 	}
+	if err := r.attachLandSummaries(ctx, overview.MapLands); err != nil {
+		return nil, err
+	}
 
 	batchRows, err := r.db.QueryContext(ctx, `
 		SELECT id_batch, kode_qr_trace, metode_proses, total_input_ceri_kg,

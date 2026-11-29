@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -109,7 +110,9 @@ func run() error {
 		slog.Warn("MINIO_ENDPOINT is not set; CMS photo uploads are disabled")
 	}
 	healthHandler := handler.NewHealthHandler(db)
-	cmsHandler := handler.NewCMSHandler(service.NewCMSService(postgres.NewCMSRepository(db), objectStorage, imageProc))
+	cmsService := service.NewCMSService(postgres.NewCMSRepository(db), objectStorage, imageProc)
+	cmsHandler := handler.NewCMSHandler(cmsService)
+	landmarkHandler := handler.NewLandmarkHandler(service.NewLandmarkService(postgres.NewLandmarkRepository(db)))
 
 	server := &http.Server{
 		Addr: cfg.HTTPAddress,
@@ -121,6 +124,7 @@ func run() error {
 			cfg.JWTSecret, cfg.CORSAllowedOrigins,
 			httpdelivery.WithAudit(auditHandler, auditService),
 			httpdelivery.WithCMS(cmsHandler),
+			httpdelivery.WithLandmarks(landmarkHandler),
 			httpdelivery.WithHealthHandler(healthHandler),
 		),
 		ReadHeaderTimeout: 5 * time.Second,
@@ -134,6 +138,15 @@ func run() error {
 		return fmt.Errorf("listen on %s: %w", cfg.HTTPAddress, err)
 	}
 	slog.Info("HTTP server listening", "address", listener.Addr().String())
+
+	// Pembersih foto yatim: foto yang diunggah tetapi tidak pernah dipakai dihapus berkala (sekali sehari,
+	// pertama kali 10 menit setelah start) bila sudah lebih tua dari 7 hari dan tidak dirujuk konten mana
+	// pun. Matikan dengan CMS_ORPHAN_CLEANUP=off. Alat manual: go run ./cmd/cms-orphans (dry-run bawaan).
+	janitorCtx, stopJanitor := context.WithCancel(context.Background())
+	defer stopJanitor()
+	if objectStorage != nil && !strings.EqualFold(strings.TrimSpace(os.Getenv("CMS_ORPHAN_CLEANUP")), "off") {
+		go cmsService.RunOrphanCleanupLoop(janitorCtx, 10*time.Minute, 24*time.Hour, 7*24*time.Hour)
+	}
 
 	serverErrors := make(chan error, 1)
 	go func() {

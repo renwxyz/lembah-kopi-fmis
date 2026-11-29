@@ -349,3 +349,206 @@ func (r *cmsRepository) UpdateGalleryPhoto(ctx context.Context, photo *domain.Ga
 func (r *cmsRepository) DeleteGalleryPhoto(ctx context.Context, id string) error {
 	return r.deleteByID(ctx, `DELETE FROM cms_galeri WHERE id_foto = $1`, id)
 }
+
+// ---------- Artikel ----------
+
+// Kolom ringkasan tanpa isi; tanggal dibaca sebagai teks YYYY-MM-DD.
+const articleSummaryColumns = `id_artikel, slug, slug_dikunci, judul, ringkasan, COALESCE(header_foto_key, ''), status,
+	to_char(tanggal_terbit, 'YYYY-MM-DD'), updated_at`
+
+// articleVisible: artikel TERBIT yang tanggal terbitnya sudah tiba (WIB). Tanggal di masa depan = terjadwal.
+const articleVisible = `status = 'TERBIT' AND tanggal_terbit <= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::date`
+
+const articleColumns = articleSummaryColumns + `, isi, created_at`
+
+// articleBlocksJSON mengubah blok menjadi JSON array. Slice nil disimpan sebagai [] (bukan null):
+// isi berupa JSON null membuat jsonb_array_elements gagal pada query foto untuk seluruh tabel.
+func articleBlocksJSON(blocks []domain.ArticleBlock) ([]byte, error) {
+	if blocks == nil {
+		blocks = []domain.ArticleBlock{}
+	}
+	encoded, err := json.Marshal(blocks)
+	if err != nil {
+		return nil, fmt.Errorf("encode isi artikel: %w", err)
+	}
+	return encoded, nil
+}
+
+func scanArticleSummary(row rowScanner) (domain.ArticleSummary, error) {
+	var a domain.ArticleSummary
+	err := row.Scan(&a.ID, &a.Slug, &a.SlugLocked, &a.Title, &a.Summary, &a.HeaderImageKey, &a.Status, &a.PublishDate, &a.UpdatedAt)
+	return a, err
+}
+
+func scanArticle(row rowScanner) (domain.Article, error) {
+	var (
+		a   domain.Article
+		raw []byte
+	)
+	err := row.Scan(&a.ID, &a.Slug, &a.SlugLocked, &a.Title, &a.Summary, &a.HeaderImageKey, &a.Status, &a.PublishDate,
+		&a.UpdatedAt, &raw, &a.CreatedAt)
+	if err != nil {
+		return a, err
+	}
+	if len(raw) > 0 {
+		if err := json.Unmarshal(raw, &a.Blocks); err != nil {
+			return a, fmt.Errorf("decode isi artikel: %w", err)
+		}
+	}
+	if a.Blocks == nil {
+		a.Blocks = []domain.ArticleBlock{}
+	}
+	return a, nil
+}
+
+func (r *cmsRepository) ListArticles(ctx context.Context, onlyPublished bool, limit int) ([]domain.ArticleSummary, error) {
+	rows, err := r.db.QueryContext(ctx, `
+		SELECT `+articleSummaryColumns+` FROM cms_artikel
+		WHERE ($1 = FALSE OR (`+articleVisible+`))
+		ORDER BY tanggal_terbit DESC, created_at DESC, id_artikel
+		LIMIT CASE WHEN $2 > 0 THEN $2 END`, onlyPublished, limit)
+	if err != nil {
+		return nil, translateDatabaseError(err)
+	}
+	defer rows.Close()
+	items := make([]domain.ArticleSummary, 0)
+	for rows.Next() {
+		article, err := scanArticleSummary(rows)
+		if err != nil {
+			return nil, translateDatabaseError(err)
+		}
+		items = append(items, article)
+	}
+	return items, translateDatabaseError(rows.Err())
+}
+
+func (r *cmsRepository) GetArticle(ctx context.Context, id string) (*domain.Article, error) {
+	article, err := scanArticle(r.db.QueryRowContext(ctx, `SELECT `+articleColumns+` FROM cms_artikel WHERE id_artikel = $1`, id))
+	if err != nil {
+		return nil, translateDatabaseError(err)
+	}
+	return &article, nil
+}
+
+func (r *cmsRepository) GetPublishedArticleBySlug(ctx context.Context, slug string) (*domain.Article, error) {
+	article, err := scanArticle(r.db.QueryRowContext(ctx,
+		`SELECT `+articleColumns+` FROM cms_artikel WHERE slug = $1 AND `+articleVisible, slug))
+	if err != nil {
+		return nil, translateDatabaseError(err)
+	}
+	return &article, nil
+}
+
+func (r *cmsRepository) CreateArticle(ctx context.Context, article *domain.Article) error {
+	blocks, err := articleBlocksJSON(article.Blocks)
+	if err != nil {
+		return err
+	}
+	err = r.db.QueryRowContext(ctx, `
+		INSERT INTO cms_artikel (id_artikel, slug, slug_dikunci, judul, ringkasan, header_foto_key, isi, status, tanggal_terbit)
+		VALUES ($1, $2, $3, $4, $5, NULLIF($6, ''), $7::jsonb, $8, $9::date)
+		RETURNING created_at, updated_at`,
+		article.ID, article.Slug, article.SlugLocked, article.Title, article.Summary, article.HeaderImageKey,
+		string(blocks), article.Status, article.PublishDate,
+	).Scan(&article.CreatedAt, &article.UpdatedAt)
+	return translateDatabaseError(err)
+}
+
+// UpdateArticle menyimpan slug dan kunci slug yang sudah ditentukan service: slug hanya berubah
+// selama artikel belum pernah terbit (service yang menjaganya agar tautan yang dibagikan tidak putus).
+func (r *cmsRepository) UpdateArticle(ctx context.Context, article *domain.Article) error {
+	blocks, err := articleBlocksJSON(article.Blocks)
+	if err != nil {
+		return err
+	}
+	result, err := r.db.ExecContext(ctx, `
+		UPDATE cms_artikel
+		SET slug = $1, slug_dikunci = $2, judul = $3, ringkasan = $4, header_foto_key = NULLIF($5, ''), isi = $6::jsonb,
+		    status = $7, tanggal_terbit = $8::date, updated_at = CURRENT_TIMESTAMP
+		WHERE id_artikel = $9`,
+		article.Slug, article.SlugLocked, article.Title, article.Summary, article.HeaderImageKey, string(blocks),
+		article.Status, article.PublishDate, article.ID)
+	if err != nil {
+		return translateDatabaseError(err)
+	}
+	return ensureOneRow(result)
+}
+
+func (r *cmsRepository) DeleteArticle(ctx context.Context, id string) error {
+	return r.deleteByID(ctx, `DELETE FROM cms_artikel WHERE id_artikel = $1`, id)
+}
+
+func (r *cmsRepository) ListPublishedArticlesPage(ctx context.Context, limit, offset int) ([]domain.ArticleSummary, int, error) {
+	var total int
+	if err := r.db.QueryRowContext(ctx, `SELECT count(*) FROM cms_artikel WHERE `+articleVisible).Scan(&total); err != nil {
+		return nil, 0, translateDatabaseError(err)
+	}
+	rows, err := r.db.QueryContext(ctx, `
+		SELECT `+articleSummaryColumns+` FROM cms_artikel
+		WHERE `+articleVisible+`
+		ORDER BY tanggal_terbit DESC, created_at DESC, id_artikel
+		LIMIT $1 OFFSET $2`, limit, offset)
+	if err != nil {
+		return nil, 0, translateDatabaseError(err)
+	}
+	defer rows.Close()
+	items := make([]domain.ArticleSummary, 0)
+	for rows.Next() {
+		article, err := scanArticleSummary(rows)
+		if err != nil {
+			return nil, 0, translateDatabaseError(err)
+		}
+		items = append(items, article)
+	}
+	return items, total, translateDatabaseError(rows.Err())
+}
+
+func (r *cmsRepository) ArticleImageKeysInUseByOthers(ctx context.Context, excludeID string, keys []string) ([]string, error) {
+	if len(keys) == 0 {
+		return nil, nil
+	}
+	rows, err := r.db.QueryContext(ctx, `
+		SELECT DISTINCT k FROM (
+			SELECT header_foto_key AS k FROM cms_artikel
+			WHERE id_artikel <> $1 AND header_foto_key = ANY($2::text[])
+			UNION
+			SELECT block->>'foto_key' AS k FROM cms_artikel a, jsonb_array_elements(CASE WHEN jsonb_typeof(a.isi) = 'array' THEN a.isi ELSE '[]'::jsonb END) AS block
+			WHERE a.id_artikel <> $1 AND block->>'foto_key' = ANY($2::text[])
+		) used ORDER BY k`, excludeID, keys)
+	if err != nil {
+		return nil, translateDatabaseError(err)
+	}
+	defer rows.Close()
+	var used []string
+	for rows.Next() {
+		var key string
+		if err := rows.Scan(&key); err != nil {
+			return nil, translateDatabaseError(err)
+		}
+		used = append(used, key)
+	}
+	return used, translateDatabaseError(rows.Err())
+}
+
+func (r *cmsRepository) ReferencedImageKeys(ctx context.Context) ([]string, error) {
+	rows, err := r.db.QueryContext(ctx, `
+		SELECT hero_foto_key FROM cms_pengaturan_situs WHERE hero_foto_key IS NOT NULL
+		UNION SELECT foto_key FROM cms_produk_kopi WHERE foto_key IS NOT NULL
+		UNION SELECT foto_key FROM cms_galeri
+		UNION SELECT header_foto_key FROM cms_artikel WHERE header_foto_key IS NOT NULL
+		UNION SELECT block->>'foto_key' FROM cms_artikel a, jsonb_array_elements(CASE WHEN jsonb_typeof(a.isi) = 'array' THEN a.isi ELSE '[]'::jsonb END) AS block
+		      WHERE block->>'foto_key' IS NOT NULL`)
+	if err != nil {
+		return nil, translateDatabaseError(err)
+	}
+	defer rows.Close()
+	var keys []string
+	for rows.Next() {
+		var key string
+		if err := rows.Scan(&key); err != nil {
+			return nil, translateDatabaseError(err)
+		}
+		keys = append(keys, key)
+	}
+	return keys, translateDatabaseError(rows.Err())
+}

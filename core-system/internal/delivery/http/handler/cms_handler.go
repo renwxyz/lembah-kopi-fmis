@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"strconv"
 
 	"lembah-kopi/core-system/internal/domain"
 
@@ -42,6 +43,14 @@ type CMSUseCases interface {
 	CreateGalleryPhoto(ctx context.Context, photo *domain.GalleryPhoto) (*domain.GalleryPhoto, error)
 	UpdateGalleryPhoto(ctx context.Context, photo *domain.GalleryPhoto) (*domain.GalleryPhoto, error)
 	DeleteGalleryPhoto(ctx context.Context, id string) error
+
+	ListArticles(ctx context.Context) ([]domain.ArticleSummary, error)
+	GetArticle(ctx context.Context, id string) (*domain.Article, error)
+	CreateArticle(ctx context.Context, article *domain.Article) (*domain.Article, error)
+	UpdateArticle(ctx context.Context, article *domain.Article) (*domain.Article, error)
+	DeleteArticle(ctx context.Context, id string) error
+	ListPublicArticles(ctx context.Context, page, pageSize int) (*domain.Page[domain.ArticleSummary], error)
+	GetPublicArticle(ctx context.Context, slug string) (*domain.Article, error)
 
 	PublicHome(ctx context.Context) (*domain.PublicHome, error)
 }
@@ -98,6 +107,16 @@ type GalleryPhotoRequest struct {
 	Order    int    `json:"urutan"`
 }
 
+// ArticleRequest adalah badan POST/PUT artikel. Slug tidak ada di sini: dibuat server dan tidak bisa diubah.
+type ArticleRequest struct {
+	Title          string                `json:"judul"`
+	Summary        string                `json:"ringkasan"`
+	HeaderImageKey string                `json:"header_foto_key"`
+	Blocks         []domain.ArticleBlock `json:"isi"`
+	Status         string                `json:"status"`
+	PublishDate    string                `json:"tanggal_terbit"`
+}
+
 // ---------- Publik ----------
 
 // PublicHome mengembalikan seluruh konten beranda tanpa autentikasi.
@@ -109,6 +128,18 @@ func (h *CMSHandler) PublicHome(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Cache-Control", "public, max-age=60, stale-while-revalidate=300")
 	writeSuccessResponse(w, http.StatusOK, "Konten beranda berhasil diambil", home)
+}
+
+// GetPublicSettings mengembalikan pengaturan situs saja (tanpa produk, media, dst.) tanpa autentikasi;
+// dipakai navbar/footer halaman selain beranda.
+func (h *CMSHandler) GetPublicSettings(w http.ResponseWriter, r *http.Request) {
+	settings, err := h.useCases.GetSettings(r.Context())
+	if err != nil {
+		writeModuleError(w, r, err)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-cache")
+	writeSuccessResponse(w, http.StatusOK, "Pengaturan situs berhasil diambil", settings)
 }
 
 // ---------- Upload ----------
@@ -399,3 +430,114 @@ func (h *CMSHandler) DeleteGalleryPhoto(w http.ResponseWriter, r *http.Request) 
 	writeNoContent(w)
 }
 
+
+// ---------- Artikel ----------
+
+// ListPublicArticles mengembalikan satu halaman artikel yang tampil, tanpa autentikasi dan tanpa isi.
+// Query: page (bawaan 1) dan page_size (bawaan 9, maksimal 50).
+func (h *CMSHandler) ListPublicArticles(w http.ResponseWriter, r *http.Request) {
+	page, pageSize, err := articlePagination(r)
+	if err != nil {
+		writeModuleError(w, r, err)
+		return
+	}
+	items, err := h.useCases.ListPublicArticles(r.Context(), page, pageSize)
+	if err != nil {
+		writeModuleError(w, r, err)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-cache")
+	writeSuccessResponse(w, http.StatusOK, "Daftar artikel berhasil diambil", items)
+}
+
+// GetPublicArticle mengembalikan satu artikel TERBIT lengkap; draf atau slug tak dikenal = 404.
+func (h *CMSHandler) GetPublicArticle(w http.ResponseWriter, r *http.Request) {
+	item, err := h.useCases.GetPublicArticle(r.Context(), chi.URLParam(r, "slug"))
+	if err != nil {
+		writeModuleError(w, r, err)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-cache")
+	writeSuccessResponse(w, http.StatusOK, "Artikel berhasil diambil", item)
+}
+
+func (h *CMSHandler) ListArticles(w http.ResponseWriter, r *http.Request) {
+	items, err := h.useCases.ListArticles(r.Context())
+	if err != nil {
+		writeModuleError(w, r, err)
+		return
+	}
+	writeSuccessResponse(w, http.StatusOK, "Daftar artikel berhasil diambil", items)
+}
+
+func (h *CMSHandler) GetArticle(w http.ResponseWriter, r *http.Request) {
+	item, err := h.useCases.GetArticle(r.Context(), chi.URLParam(r, "id"))
+	if err != nil {
+		writeModuleError(w, r, err)
+		return
+	}
+	writeSuccessResponse(w, http.StatusOK, "Artikel berhasil diambil", item)
+}
+
+func (h *CMSHandler) CreateArticle(w http.ResponseWriter, r *http.Request) {
+	var request ArticleRequest
+	if err := decodeRequest(w, r, &request); err != nil {
+		writeModuleError(w, r, err)
+		return
+	}
+	created, err := h.useCases.CreateArticle(r.Context(), articleFromRequest("", request))
+	if err != nil {
+		writeModuleError(w, r, err)
+		return
+	}
+	writeSuccessResponse(w, http.StatusCreated, "Artikel berhasil ditambahkan", created)
+}
+
+func (h *CMSHandler) UpdateArticle(w http.ResponseWriter, r *http.Request) {
+	var request ArticleRequest
+	if err := decodeRequest(w, r, &request); err != nil {
+		writeModuleError(w, r, err)
+		return
+	}
+	updated, err := h.useCases.UpdateArticle(r.Context(), articleFromRequest(chi.URLParam(r, "id"), request))
+	if err != nil {
+		writeModuleError(w, r, err)
+		return
+	}
+	writeSuccessResponse(w, http.StatusOK, "Artikel berhasil diperbarui", updated)
+}
+
+func (h *CMSHandler) DeleteArticle(w http.ResponseWriter, r *http.Request) {
+	if err := h.useCases.DeleteArticle(r.Context(), chi.URLParam(r, "id")); err != nil {
+		writeModuleError(w, r, err)
+		return
+	}
+	writeNoContent(w)
+}
+
+func articleFromRequest(id string, request ArticleRequest) *domain.Article {
+	return &domain.Article{
+		ArticleSummary: domain.ArticleSummary{
+			ID: id, Title: request.Title, Summary: request.Summary, HeaderImageKey: request.HeaderImageKey,
+			Status: request.Status, PublishDate: request.PublishDate,
+		},
+		Blocks: request.Blocks,
+	}
+}
+
+// articlePagination membaca ?page= dan ?page_size= (bawaan 1 dan 9 artikel per halaman).
+func articlePagination(r *http.Request) (int, int, error) {
+	page, pageSize := 1, 9
+	var err error
+	if value := r.URL.Query().Get("page"); value != "" {
+		if page, err = strconv.Atoi(value); err != nil {
+			return 0, 0, domain.ErrInvalid
+		}
+	}
+	if value := r.URL.Query().Get("page_size"); value != "" {
+		if pageSize, err = strconv.Atoi(value); err != nil {
+			return 0, 0, domain.ErrInvalid
+		}
+	}
+	return page, pageSize, nil
+}

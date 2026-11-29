@@ -24,6 +24,20 @@ const (
 	UploadFolderHero    = "hero"
 	UploadFolderProduct = "produk"
 	UploadFolderGallery = "galeri"
+	UploadFolderArticle = "artikel"
+)
+
+// Status artikel: hanya TERBIT yang tampil di situs publik.
+const (
+	ArticleDraft     = "DRAF"
+	ArticlePublished = "TERBIT"
+)
+
+// Tipe blok isi artikel.
+const (
+	ArticleBlockParagraph  = "paragraf"
+	ArticleBlockSubheading = "subjudul"
+	ArticleBlockImage      = "gambar"
 )
 
 // CommunityValue adalah satu poin nilai/keunggulan komunitas (tepat 3 poin).
@@ -102,13 +116,45 @@ type GalleryPhoto struct {
 	UpdatedAt time.Time `json:"updated_at"`
 }
 
+// ArticleBlock adalah satu blok isi artikel. Teks dipakai oleh paragraf dan subjudul;
+// ImageKey dan Caption oleh blok gambar. ImageURL hanya diisi saat membaca (tidak disimpan).
+type ArticleBlock struct {
+	Type     string `json:"tipe"`
+	Text     string `json:"teks,omitempty"`
+	ImageKey string `json:"foto_key,omitempty"`
+	ImageURL string `json:"foto_url,omitempty"`
+	Caption  string `json:"keterangan,omitempty"`
+}
+
+// ArticleSummary adalah data kartu artikel (tanpa isi) untuk daftar.
+type ArticleSummary struct {
+	ID             string    `json:"id_artikel"`
+	Slug           string    `json:"slug"`
+	SlugLocked     bool      `json:"slug_dikunci"` // true setelah artikel pertama kali terbit
+	Title          string    `json:"judul"`
+	Summary        string    `json:"ringkasan"`
+	HeaderImageKey string    `json:"header_foto_key"`
+	HeaderImageURL string    `json:"header_foto_url"`
+	Status         string    `json:"status"`
+	PublishDate    string    `json:"tanggal_terbit"` // YYYY-MM-DD (WIB)
+	UpdatedAt      time.Time `json:"updated_at"`
+}
+
+// Article adalah artikel lengkap beserta isinya.
+type Article struct {
+	ArticleSummary
+	Blocks    []ArticleBlock `json:"isi"`
+	CreatedAt time.Time      `json:"created_at"`
+}
+
 // PublicHome adalah satu payload berisi seluruh section beranda situs publik.
 type PublicHome struct {
-	Settings SiteSettings    `json:"pengaturan"`
-	Products []CoffeeProduct `json:"produk"`
-	Media    []MediaEmbed    `json:"media"`
-	Agenda   []Agenda        `json:"agenda"`
-	Gallery  []GalleryPhoto  `json:"galeri"`
+	Settings SiteSettings     `json:"pengaturan"`
+	Products []CoffeeProduct  `json:"produk"`
+	Media    []MediaEmbed     `json:"media"`
+	Agenda   []Agenda         `json:"agenda"`
+	Gallery  []GalleryPhoto   `json:"galeri"`
+	Articles []ArticleSummary `json:"artikel"`
 }
 
 type UploadedImage struct {
@@ -149,6 +195,34 @@ type CMSRepository interface {
 	CreateGalleryPhoto(ctx context.Context, photo *GalleryPhoto) error
 	UpdateGalleryPhoto(ctx context.Context, photo *GalleryPhoto) error
 	DeleteGalleryPhoto(ctx context.Context, id string) error
+
+	// ListArticles mengembalikan ringkasan artikel (tanpa isi), terbaru dulu; onlyPublished hanya yang
+	// TERBIT dan tanggal terbitnya sudah tiba (WIB; tanggal di masa depan = terjadwal, belum tampil);
+	// limit > 0 membatasi jumlah.
+	ListArticles(ctx context.Context, onlyPublished bool, limit int) ([]ArticleSummary, error)
+	// ListPublishedArticlesPage seperti ListArticles(onlyPublished) tetapi berhalaman; mengembalikan
+	// juga jumlah seluruh artikel yang tampil.
+	ListPublishedArticlesPage(ctx context.Context, limit, offset int) ([]ArticleSummary, int, error)
+	// ArticleImageKeysInUseByOthers mengembalikan kunci foto di keys yang dirujuk artikel LAIN
+	// (selain excludeID), supaya satu file tidak dipakai dua artikel.
+	ArticleImageKeysInUseByOthers(ctx context.Context, excludeID string, keys []string) ([]string, error)
+	// ReferencedImageKeys mengembalikan semua kunci foto yang masih dirujuk konten CMS
+	// (hero, produk, galeri, header dan blok gambar artikel); dipakai pembersih foto yatim.
+	ReferencedImageKeys(ctx context.Context) ([]string, error)
+	GetArticle(ctx context.Context, id string) (*Article, error)
+	// GetPublishedArticleBySlug hanya menemukan artikel TERBIT; selain itu ErrNotFound.
+	GetPublishedArticleBySlug(ctx context.Context, slug string) (*Article, error)
+	// CreateArticle mengembalikan ErrConflict bila slug sudah dipakai.
+	CreateArticle(ctx context.Context, article *Article) error
+	// UpdateArticle menyimpan juga slug dan kunci slug (ErrConflict bila slug sudah dipakai).
+	UpdateArticle(ctx context.Context, article *Article) error
+	DeleteArticle(ctx context.Context, id string) error
+}
+
+// StoredObject adalah satu file di object storage.
+type StoredObject struct {
+	Key          string
+	LastModified time.Time
 }
 
 // ObjectStorage menyimpan file gambar (MinIO/S3).
@@ -156,6 +230,8 @@ type ObjectStorage interface {
 	Put(ctx context.Context, key, contentType string, data []byte) error
 	Delete(ctx context.Context, key string) error
 	PublicURL(key string) string
+	// List mengembalikan semua file yang kuncinya berawalan prefix (rekursif).
+	List(ctx context.Context, prefix string) ([]StoredObject, error)
 }
 
 // ImageProcessor mengubah gambar unggahan menjadi WebP terkompresi.

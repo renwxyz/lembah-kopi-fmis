@@ -17,8 +17,12 @@ import (
 )
 
 const (
-	publicAgendaLimit  = 3
-	publicGalleryLimit = 8
+	publicAgendaLimit      = 3
+	publicGalleryLimit     = 8
+	publicArticleHomeLimit = 3
+	// Halaman daftar artikel publik: bawaan 9 per halaman (grid 3 kolom), maksimal 50.
+	defaultPublicArticlePageSize = 9
+	maxPublicArticlePageSize     = 50
 )
 
 var (
@@ -28,8 +32,9 @@ var (
 		domain.UploadFolderHero:    {},
 		domain.UploadFolderProduct: {},
 		domain.UploadFolderGallery: {},
+		domain.UploadFolderArticle: {},
 	}
-	imageKeyPattern = regexp.MustCompile(`^(hero|produk|galeri)/[a-f0-9]{32}\.webp$`)
+	imageKeyPattern = regexp.MustCompile(`^(hero|produk|galeri|artikel)/[a-f0-9]{32}\.webp$`)
 	youtubeIDRegex  = regexp.MustCompile(`^[A-Za-z0-9_-]{11}$`)
 	instagramRegex  = regexp.MustCompile(`^[A-Za-z0-9_-]{5,30}$`)
 )
@@ -54,7 +59,7 @@ func (s *CMSService) UploadImage(ctx context.Context, folder string, source io.R
 		return nil, fmt.Errorf("%w: penyimpanan foto belum dikonfigurasi", domain.ErrUnavailable)
 	}
 	if _, ok := uploadFolders[folder]; !ok {
-		return nil, fmt.Errorf("%w: folder harus salah satu dari hero, produk, galeri", domain.ErrInvalid)
+		return nil, fmt.Errorf("%w: folder harus salah satu dari hero, produk, galeri, artikel", domain.ErrInvalid)
 	}
 	data, err := s.images.ToWebP(ctx, source)
 	if err != nil {
@@ -562,7 +567,7 @@ func validateGalleryPhoto(photo *domain.GalleryPhoto) error {
 // ---------- Publik ----------
 
 // PublicHome menyusun seluruh section beranda: produk, media yang tampil,
-// maksimal 3 agenda mendatang, dan maksimal 8 foto galeri.
+// maksimal 3 agenda mendatang, maksimal 8 foto galeri, dan 3 artikel terbit terbaru.
 func (s *CMSService) PublicHome(ctx context.Context) (*domain.PublicHome, error) {
 	settings, err := s.GetSettings(ctx)
 	if err != nil {
@@ -585,5 +590,15 @@ func (s *CMSService) PublicHome(ctx context.Context) (*domain.PublicHome, error)
 		return nil, err
 	}
 	s.decoratePhotos(gallery)
-	return &domain.PublicHome{Settings: *settings, Products: products, Media: media, Agenda: agenda, Gallery: gallery}, nil
+	// Bagian Artikel tidak boleh membuat seluruh beranda gagal (mis. migrasi artikel terlambat
+	// diterapkan di server): bagian itu dilewati dan galatnya dicatat.
+	articles, err := s.repository.ListArticles(ctx, true, publicArticleHomeLimit)
+	if err != nil {
+		slog.Warn("public home: query artikel gagal, bagian Artikel dilewati", "error", err)
+		articles = nil
+	}
+	return &domain.PublicHome{
+		Settings: *settings, Products: products, Media: media, Agenda: agenda, Gallery: gallery,
+		Articles: s.articleSummaries(articles),
+	}, nil
 }

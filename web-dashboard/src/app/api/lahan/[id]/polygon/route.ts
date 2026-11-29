@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { proxyToBackend } from "@/lib/server/backend-proxy";
+import { invalidIdResponse, isSafeResourceId } from "@/lib/server/safe-id";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -8,6 +9,7 @@ interface RouteParams {
 
 export async function PUT(request: NextRequest, { params }: RouteParams) {
   const { id } = await params;
+  if (!isSafeResourceId(id)) return invalidIdResponse();
   const body = await request.json().catch(() => null);
 
   if (!body || typeof body !== "object") {
@@ -30,6 +32,7 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
 
 export async function DELETE(request: NextRequest, { params }: RouteParams) {
   const { id } = await params;
+  if (!isSafeResourceId(id)) return invalidIdResponse();
 
   return proxyToBackend({
     request,

@@ -2,6 +2,11 @@ import { getApiError } from "@/lib/api-error";
 import type { ApiResponse } from "@/types/api";
 import type {
   Agenda,
+  Article,
+  ArticleBlock,
+  ArticleInput,
+  ArticleSummary,
+  CmsImageFolder,
   CoffeeProduct,
   GalleryPhoto,
   MediaEmbed,
@@ -11,7 +16,7 @@ import type {
 
 // Upload image
 export async function uploadCmsImage(
-  folder: "hero" | "produk" | "galeri",
+  folder: CmsImageFolder,
   file: File,
 ): Promise<UploadedImage> {
   const formData = new FormData();
@@ -275,5 +280,66 @@ export async function updateCmsGalleryPhoto(
 
 export async function deleteCmsGalleryPhoto(id: string): Promise<void> {
   const res = await fetch(`/api/cms/galeri/${id}`, { method: "DELETE" });
+  if (!res.ok) throw await getApiError(res);
+}
+
+// Articles
+/** Memilih field blok secara eksplisit: server menolak field asing (mis. id kunci React di editor). */
+function toBlockBody(block: ArticleBlock): ArticleBlock {
+  if (block.tipe === "gambar") {
+    return { tipe: block.tipe, foto_key: block.foto_key ?? "", keterangan: block.keterangan ?? "" };
+  }
+  return { tipe: block.tipe, teks: block.teks ?? "" };
+}
+
+function toArticleBody(data: ArticleInput) {
+  return {
+    judul: data.judul,
+    ringkasan: data.ringkasan,
+    header_foto_key: data.header_foto_key,
+    isi: data.isi.map(toBlockBody),
+    status: data.status,
+    tanggal_terbit: data.tanggal_terbit,
+  };
+}
+
+export async function getCmsArticles(): Promise<ArticleSummary[]> {
+  const res = await fetch("/api/cms/artikel");
+  if (!res.ok) throw await getApiError(res);
+  const payload = (await res.json()) as ApiResponse<ArticleSummary[]>;
+  return payload.data;
+}
+
+export async function getCmsArticle(id: string): Promise<Article> {
+  const res = await fetch(`/api/cms/artikel/${id}`);
+  if (!res.ok) throw await getApiError(res);
+  const payload = (await res.json()) as ApiResponse<Article>;
+  return payload.data;
+}
+
+export async function createCmsArticle(data: ArticleInput): Promise<Article> {
+  const res = await fetch("/api/cms/artikel", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(toArticleBody(data)),
+  });
+  if (!res.ok) throw await getApiError(res);
+  const payload = (await res.json()) as ApiResponse<Article>;
+  return payload.data;
+}
+
+export async function updateCmsArticle(id: string, data: ArticleInput): Promise<Article> {
+  const res = await fetch(`/api/cms/artikel/${id}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(toArticleBody(data)),
+  });
+  if (!res.ok) throw await getApiError(res);
+  const payload = (await res.json()) as ApiResponse<Article>;
+  return payload.data;
+}
+
+export async function deleteCmsArticle(id: string): Promise<void> {
+  const res = await fetch(`/api/cms/artikel/${id}`, { method: "DELETE" });
   if (!res.ok) throw await getApiError(res);
 }

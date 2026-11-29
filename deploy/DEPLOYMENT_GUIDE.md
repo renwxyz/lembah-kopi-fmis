@@ -90,6 +90,24 @@ Container yang akan berjalan:
 
 ---
 
+### Migrasi database pada server yang sudah berjalan
+
+Skrip `docker/init-db.sh` hanya berjalan saat volume database **masih kosong** (deploy pertama). Untuk database yang sudah berjalan, jalankan migrator incremental dari direktori root repositori:
+
+```bash
+./deploy/migrate.sh
+```
+
+Migrator mencatat setiap migrasi yang berhasil. Untuk database lama yang belum memiliki tabel riwayat migrasi, migrator mengenali skema lengkap `000001`–`000006` dan mencatatnya sebelum menjalankan migrasi baru. Jika menemukan skema lama yang tidak lengkap, migrator berhenti tanpa menjalankan migrasi agar status database dapat diperiksa terlebih dahulu. Migrasi harus selesai **sebelum** membangun ulang container `core-system`. **Jangan** memakai `down -v` atau `make db-reset`: keduanya menghapus seluruh data.
+
+Artikel contoh dari `go run ./cmd/seed-cms-demo` hanya terisi di database tempat perintah itu dijalankan; database produksi tidak otomatis berisi artikel.
+
+### Pembersih foto yatim
+
+API membersihkan foto di MinIO yang diunggah tetapi tidak pernah dipakai konten mana pun (foto hero, produk, galeri, header dan gambar artikel). Pembersih berjalan sekali sehari (pertama kali 10 menit setelah API menyala) dan hanya menghapus foto yang **tidak dirujuk** konten mana pun **dan** sudah lebih tua dari **7 hari**. Ia membatalkan diri tanpa menghapus apa pun bila hasilnya janggal (tidak ada rujukan sama sekali, atau lebih dari separuh foto tampak yatim). Matikan dengan `CMS_ORPHAN_CLEANUP=off` pada environment container `core-system`. Untuk melihat apa yang akan dibersihkan tanpa menghapus (dry-run) atau menjalankannya manual: `go run ./cmd/cms-orphans` (tambahkan `-hapus` untuk benar-benar menghapus). Hasil tiap pemindaian tercatat di log API.
+
+---
+
 ## 👤 5. Inisiasi Akun Super Admin Produksi
 
 Karena mode produksi (`APP_ENV=production` / `SKIP_TEST_SEEDS=true`) melewati akun seed bawaan, buat akun Super Admin pertama Anda menggunakan CLI bawaan yang aman:

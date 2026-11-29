@@ -1,6 +1,7 @@
 import { Users, Map, Sprout, RefreshCw } from "lucide-react";
 import { KpiCard } from "@/components/ui/kpi-card";
 import { formatNumber } from "@/lib/format";
+import { PRODUKSI_SEGERA_HADIR } from "@/lib/feature-flags";
 import type { DashboardSummary } from "../types";
 
 interface DashboardKpiGridProps {
@@ -9,13 +10,14 @@ interface DashboardKpiGridProps {
 }
 
 export function DashboardKpiGrid({ summary, isPending }: DashboardKpiGridProps) {
-  const kpiData = [
+  const allKpi = [
     {
       title: "Total Petani Aktif",
       value: formatNumber(summary?.total_petani, 0),
       unit: "Orang",
       icon: Users,
       description: "Terdaftar di sistem",
+      isProduction: false,
     },
     {
       title: "Luas Lahan Terdata",
@@ -23,6 +25,7 @@ export function DashboardKpiGrid({ summary, isPending }: DashboardKpiGridProps) 
       unit: "Hektar",
       icon: Map,
       description: "Total akumulasi petak",
+      isProduction: false,
     },
     {
       title: "Hasil Panen Bulan Ini",
@@ -30,6 +33,7 @@ export function DashboardKpiGrid({ summary, isPending }: DashboardKpiGridProps) 
       unit: "Ton Ceri",
       icon: Sprout,
       description: "Setoran ceri masuk",
+      isProduction: true,
     },
     {
       title: "Batch Olah Aktif",
@@ -37,11 +41,21 @@ export function DashboardKpiGrid({ summary, isPending }: DashboardKpiGridProps) 
       unit: "Batch",
       icon: RefreshCw,
       description: "Dalam proses pascaproses",
+      isProduction: true,
     },
   ];
 
+  // Kartu panen dan batch disembunyikan selama fitur produksi belum dirilis.
+  const kpiData = allKpi.filter(
+    (item) => !(PRODUKSI_SEGERA_HADIR && item.isProduction),
+  );
+
   return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <div
+      className={`grid gap-4 sm:grid-cols-2 ${
+        kpiData.length === allKpi.length ? "lg:grid-cols-4" : ""
+      }`}
+    >
       {kpiData.map((item) => (
         <KpiCard
           key={item.title}

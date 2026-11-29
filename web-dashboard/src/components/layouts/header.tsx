@@ -5,6 +5,9 @@ import { usePathname } from "next/navigation";
 import { Menu, User } from "lucide-react";
 import { useSession } from "@/features/auth/hooks/use-session";
 import { ChangePasswordDialog } from "@/features/auth/components/change-password-dialog";
+import { PRODUKSI_SEGERA_HADIR } from "@/lib/feature-flags";
+
+const SEGERA_HADIR_SUBTITLE = "Fitur ini akan tersedia pada tahap berikutnya";
 
 interface HeaderProps {
   onMenuClick: () => void;
@@ -36,16 +39,20 @@ export function Header({ onMenuClick }: HeaderProps) {
       };
     }
     if (pathname?.startsWith("/dashboard/panen")) {
-      return {
-        title: "Pencatatan Hasil Panen Ceri",
-        subtitle: "Timbangan ceri harian dan sortasi petik merah vs pelangi",
-      };
+      return PRODUKSI_SEGERA_HADIR
+        ? { title: "Panen Ceri", subtitle: SEGERA_HADIR_SUBTITLE }
+        : {
+            title: "Pencatatan Hasil Panen Ceri",
+            subtitle: "Timbangan ceri harian dan sortasi petik merah vs pelangi",
+          };
     }
     if (pathname?.startsWith("/dashboard/batch")) {
-      return {
-        title: "Pascaproses & Tracking Batch",
-        subtitle: "Rantai olah fermentasi, drying, hingga rendemen green bean kering",
-      };
+      return PRODUKSI_SEGERA_HADIR
+        ? { title: "Pascaproses & Batch", subtitle: SEGERA_HADIR_SUBTITLE }
+        : {
+            title: "Pascaproses & Tracking Batch",
+            subtitle: "Rantai olah fermentasi, drying, hingga rendemen green bean kering",
+          };
     }
     if (pathname?.startsWith("/dashboard/audit-log")) {
       return {
@@ -54,10 +61,12 @@ export function Header({ onMenuClick }: HeaderProps) {
       };
     }
     if (pathname?.startsWith("/dashboard/traceability")) {
-      return {
-        title: "Matriks Penelusuran Asal Lahan",
-        subtitle: "Verifikasi silsilah kebun, elevasi, varietas, dan komposisi batch",
-      };
+      return PRODUKSI_SEGERA_HADIR
+        ? { title: "Traceability", subtitle: SEGERA_HADIR_SUBTITLE }
+        : {
+            title: "Matriks Penelusuran Asal Lahan",
+            subtitle: "Verifikasi silsilah kebun, elevasi, varietas, dan komposisi batch",
+          };
     }
     if (pathname?.startsWith("/dashboard/cms")) {
       return {
@@ -73,23 +82,23 @@ export function Header({ onMenuClick }: HeaderProps) {
 
   return (
     <>
-      <header className="sticky top-0 z-20 flex h-16 w-full items-center justify-between border-b border-[#E8E2DC] bg-white/90 px-4 backdrop-blur-md sm:px-6">
+      <header className="sticky top-0 z-20 flex h-16 w-full items-center justify-between border-b border-border bg-surface px-4 sm:px-6">
         <div className="flex min-w-0 items-center gap-3">
           <button
             type="button"
             onClick={onMenuClick}
             aria-label="Buka menu navigasi"
             aria-expanded={false}
-            className="shrink-0 rounded-lg p-2 text-[#2A1810] transition-colors hover:bg-[#F4F0EC] lg:hidden"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-coffee-900 transition-colors hover:bg-primary-tint lg:hidden"
           >
             <Menu className="h-6 w-6" />
           </button>
 
           <div className="min-w-0">
-            <h2 className="truncate font-heading text-base font-bold text-[#2A1810] sm:text-lg">
+            <h2 className="truncate font-heading text-base font-bold text-coffee-900 sm:text-lg">
               {pageMeta.title}
             </h2>
-            <p className="truncate text-xs text-[#6E5D53]">
+            <p className="truncate text-sm text-text-muted">
               {pageMeta.subtitle}
             </p>
           </div>
@@ -97,10 +106,10 @@ export function Header({ onMenuClick }: HeaderProps) {
 
         <div className="ml-3 flex shrink-0 items-center gap-3">
           <div className="hidden text-right sm:block">
-            <p className="text-xs font-semibold text-[#2A1810]">
+            <p className="text-sm font-semibold text-coffee-900">
               {user?.nama_lengkap ?? "Admin Lembah Kopi"}
             </p>
-            <p className="text-[10px] text-[#9E8E82]">
+            <p className="text-xs text-text-muted">
               {user?.role === "SUPER_ADMIN"
                 ? "Super Admin"
                 : "Pengurus Kelompok Tani"}
@@ -111,7 +120,7 @@ export function Header({ onMenuClick }: HeaderProps) {
             type="button"
             onClick={() => setIsChangePasswordOpen(true)}
             title="Kelola Profil & Kata Sandi"
-            className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#E8E2DC] bg-[#F4F0EC] text-[#2A1810] transition-colors hover:bg-[#E8E2DC] hover:text-[#2A1810]"
+            className="flex h-10 w-10 items-center justify-center rounded-full border border-border bg-primary-tint text-primary transition-colors hover:bg-border"
           >
             <User className="h-5 w-5" />
           </button>

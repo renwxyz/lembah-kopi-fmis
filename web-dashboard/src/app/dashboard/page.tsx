@@ -10,6 +10,8 @@ import { DashboardKpiGrid } from "@/features/dashboard/components/dashboard-kpi-
 import { DashboardActiveBatches } from "@/features/dashboard/components/dashboard-active-batches";
 import { DashboardFarmAlerts } from "@/features/dashboard/components/dashboard-farm-alerts";
 import { DashboardRecentHarvests } from "@/features/dashboard/components/dashboard-recent-harvests";
+import { DashboardProduksiSegeraHadir } from "@/features/dashboard/components/dashboard-produksi-segera-hadir";
+import { PRODUKSI_SEGERA_HADIR } from "@/lib/feature-flags";
 
 export default function DashboardPage() {
   const [isSummaryHidden, setIsSummaryHidden] = useState(false);
@@ -35,7 +37,7 @@ export default function DashboardPage() {
         inert={isSummaryHidden}
         className={`
           relative z-10
-          -mx-4 sm:-mx-8 lg:-mx-10
+          -mx-4 sm:-mx-6 lg:-mx-8
           mt-0
           transition-opacity duration-300 ease-in-out
           ${
@@ -54,8 +56,8 @@ export default function DashboardPage() {
             h-16
             bg-gradient-to-b
             from-transparent
-            via-[#F9F8F6]/40
-            to-[#F9F8F6]
+            via-cream-50/40
+            to-cream-50
             transition-opacity duration-300
             ${isSummaryHidden ? "opacity-0" : "opacity-100"}
           `}
@@ -72,7 +74,7 @@ export default function DashboardPage() {
             }
           `}
         >
-          <div className="min-h-0 overflow-hidden bg-[#F9F8F6] px-4 pb-8 sm:px-8 lg:px-10">
+          <div className="min-h-0 overflow-hidden bg-cream-50 px-4 pb-8 sm:px-6 lg:px-8">
             <div className="space-y-8 pt-4">
               {/* JUDUL DAN TOMBOL AKSI */}
               <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -101,24 +103,26 @@ export default function DashboardPage() {
                     Muat Ulang
                   </Button>
 
-                  <Button
-                    asChild
-                    variant="default"
-                    className="gap-2 text-xs"
-                  >
-                    <Link href="/dashboard/panen">
-                      <Plus className="h-4 w-4" />
-                      Catat Panen
-                    </Link>
-                  </Button>
+                  {!PRODUKSI_SEGERA_HADIR && (
+                    <Button
+                      asChild
+                      variant="default"
+                      className="gap-2 text-xs"
+                    >
+                      <Link href="/dashboard/panen">
+                        <Plus className="h-4 w-4" />
+                        Catat Panen
+                      </Link>
+                    </Button>
+                  )}
                 </div>
               </div>
 
               {/* ERROR STATE BANNER */}
               {overviewQuery.isError && (
-                <div className="flex items-center justify-between gap-4 rounded-2xl bg-red-50 p-4 text-xs font-medium text-red-800">
+                <div className="flex items-center justify-between gap-4 rounded-2xl bg-danger-tint p-4 text-xs font-medium text-danger-ink">
                   <div className="flex items-center gap-2.5">
-                    <AlertTriangle className="h-4 w-4 shrink-0 text-red-600" />
+                    <AlertTriangle className="h-4 w-4 shrink-0 text-danger" />
                     <span>
                       Gagal mengambil data ringkasan operasional dari server.
                     </span>
@@ -141,10 +145,14 @@ export default function DashboardPage() {
 
               {/* BATCH BERJALAN DAN PERINGATAN */}
               <div className="grid gap-6 lg:grid-cols-12">
-                <DashboardActiveBatches
-                  batches={data?.batch_aktif ?? []}
-                  isPending={overviewQuery.isPending}
-                />
+                {PRODUKSI_SEGERA_HADIR ? (
+                  <DashboardProduksiSegeraHadir />
+                ) : (
+                  <DashboardActiveBatches
+                    batches={data?.batch_aktif ?? []}
+                    isPending={overviewQuery.isPending}
+                  />
+                )}
                 <DashboardFarmAlerts
                   alerts={data?.peringatan_kebun ?? []}
                   isPending={overviewQuery.isPending}
@@ -152,10 +160,12 @@ export default function DashboardPage() {
               </div>
 
               {/* TABEL SETORAN PANEN TERBARU */}
-              <DashboardRecentHarvests
-                harvests={data?.panen_terbaru ?? []}
-                isPending={overviewQuery.isPending}
-              />
+              {!PRODUKSI_SEGERA_HADIR && (
+                <DashboardRecentHarvests
+                  harvests={data?.panen_terbaru ?? []}
+                  isPending={overviewQuery.isPending}
+                />
+              )}
             </div>
           </div>
         </div>

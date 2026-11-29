@@ -67,5 +67,36 @@ export interface PublicHomeData {
   media: MediaEmbed[];
   agenda: Agenda[];
   galeri: GalleryPhoto[];
+  artikel?: ArticleSummary[];
 }
 
+
+/** Satu blok isi artikel: teks untuk paragraf/subjudul; foto_url + keterangan untuk gambar. */
+export interface ArticleBlock {
+  tipe: "paragraf" | "subjudul" | "gambar";
+  teks?: string;
+  foto_url?: string;
+  keterangan?: string;
+}
+
+/** Data kartu artikel (tanpa isi) untuk beranda dan halaman daftar. */
+export interface ArticleSummary {
+  id_artikel: string;
+  slug: string;
+  judul: string;
+  ringkasan: string;
+  header_foto_url?: string;
+  tanggal_terbit: string; // YYYY-MM-DD
+}
+
+export interface Article extends ArticleSummary {
+  isi: ArticleBlock[];
+}
+
+/** Satu halaman daftar artikel dari GET /public/artikel (items = kartu tanpa isi). */
+export interface ArticlesPage {
+  items: ArticleSummary[];
+  total: number;
+  page: number;
+  page_size: number;
+}
