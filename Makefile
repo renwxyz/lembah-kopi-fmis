@@ -69,5 +69,8 @@ test:
 	@echo "Checking community profile types..."
 	cd web-compro && npm run typecheck
 
+migrate-prod:
+	./deploy/migrate.sh
+
 seed-prod-admin:
 	cd core-system && go run ./cmd/seed-admin

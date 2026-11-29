@@ -2,15 +2,23 @@
 # LEMBAH KOPI MONOREPO - DOCKER COMPOSE PRODUCTION SPECIFICATION
 # ==============================================================================
 # Menjalankan seluruh stack aplikasi dengan container production non-root & standalone
-# Penggunaan:
-#   docker compose -f docker-compose.prod.yml --env-file .env.production up -d --build
+# Penggunaan di Server:
+#   docker compose -f docker-compose.prod.yml --env-file .env.production pull
+#   docker compose -f docker-compose.prod.yml --env-file .env.production up -d
 # ==============================================================================
+
+x-logging: &default-logging
+  driver: "json-file"
+  options:
+    max-size: "10m"
+    max-file: "3"
 
 services:
   postgres:
     image: postgis/postgis:16-3.4-alpine
     container_name: lembah_kopi_prod_db
     restart: always
+    logging: *default-logging
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
@@ -31,6 +39,7 @@ services:
     image: minio/minio:latest
     container_name: lembah_kopi_prod_minio
     restart: always
+    logging: *default-logging
     command: server /data --console-address ":9001"
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:-lembahkopi_admin}
@@ -49,11 +58,13 @@ services:
       - public_net
 
   core-system:
+    image: ${CORE_SYSTEM_IMAGE:-ghcr.io/renwxyz/lembah-kopi-fmis/core-system:${IMAGE_TAG:-latest}}
     build:
       context: ./core-system
       dockerfile: Dockerfile
     container_name: lembah_kopi_prod_api
     restart: always
+    logging: *default-logging
     depends_on:
       postgres:
         condition: service_healthy
@@ -77,11 +88,15 @@ services:
       - public_net
 
   web-dashboard:
+    image: ${WEB_DASHBOARD_IMAGE:-ghcr.io/renwxyz/lembah-kopi-fmis/web-dashboard:${IMAGE_TAG:-latest}}
     build:
       context: ./web-dashboard
       dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_BASE_URL: ${DASHBOARD_NEXT_PUBLIC_API_BASE_URL}
     container_name: lembah_kopi_prod_dashboard
     restart: always
+    logging: *default-logging
     depends_on:
       - core-system
     environment:
@@ -94,11 +109,15 @@ services:
       - public_net
 
   web-compro:
+    image: ${WEB_COMPRO_IMAGE:-ghcr.io/renwxyz/lembah-kopi-fmis/web-compro:${IMAGE_TAG:-latest}}
     build:
       context: ./web-compro
       dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${COMPRO_NEXT_PUBLIC_API_URL}
     container_name: lembah_kopi_prod_compro
     restart: always
+    logging: *default-logging
     depends_on:
       - core-system
     environment:
@@ -114,6 +133,7 @@ services:
     image: caddy:2-alpine
     container_name: lembah_kopi_prod_caddy
     restart: always
+    logging: *default-logging
     ports:
       - "80:80"
       - "443:443"
@@ -139,4 +159,3 @@ networks:
   internal_net:
     internal: true
   public_net:
-

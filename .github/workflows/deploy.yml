@@ -1,0 +1,168 @@
+name: CI/CD Pipeline - Production Deploy
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_PREFIX: ghcr.io/${{ github.repository }}
+
+jobs:
+  # ============================================================================
+  # 1. QUALITY GATE (LINT & TEST)
+  # ============================================================================
+  quality-gate:
+    name: Run Tests & Typechecks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.23'
+          cache-dependency-path: core-system/go.sum
+
+      - name: Test Core System (Go)
+        run: |
+          cd core-system
+          go test -v ./...
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Typecheck Web Dashboard (Next.js)
+        run: |
+          cd web-dashboard
+          npm ci
+          npm run typecheck
+
+      - name: Typecheck Web Community Profile (Next.js)
+        run: |
+          cd web-compro
+          npm ci
+          npm run typecheck
+
+  # ============================================================================
+  # 2. BUILD & PUSH DOCKER IMAGES TO GHCR
+  # ============================================================================
+  build-and-push:
+    name: Build & Push Images
+    needs: quality-gate
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set Image Tag & Lowercase Repository Name
+        id: meta
+        run: |
+          REPO_LOWER=$(echo "${{ github.repository }}" | tr '[:upper:]' '[:lower:]')
+          echo "image_prefix=ghcr.io/${REPO_LOWER}" >> $GITHUB_OUTPUT
+          echo "sha_short=$(git rev-parse --short HEAD)" >> $GITHUB_OUTPUT
+
+      # 2a. Build core-system
+      - name: Build & Push core-system
+        uses: docker/build-push-action@v5
+        with:
+          context: ./core-system
+          push: true
+          tags: |
+            ${{ steps.meta.outputs.image_prefix }}/core-system:${{ steps.meta.outputs.sha_short }}
+            ${{ steps.meta.outputs.image_prefix }}/core-system:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      # 2b. Build web-dashboard
+      - name: Build & Push web-dashboard
+        uses: docker/build-push-action@v5
+        with:
+          context: ./web-dashboard
+          push: true
+          build-args: |
+            NEXT_PUBLIC_API_BASE_URL=${{ vars.DASHBOARD_NEXT_PUBLIC_API_BASE_URL || 'https://api.lembahkopi.id/api/v1' }}
+          tags: |
+            ${{ steps.meta.outputs.image_prefix }}/web-dashboard:${{ steps.meta.outputs.sha_short }}
+            ${{ steps.meta.outputs.image_prefix }}/web-dashboard:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      # 2c. Build web-compro
+      - name: Build & Push web-compro
+        uses: docker/build-push-action@v5
+        with:
+          context: ./web-compro
+          push: true
+          build-args: |
+            NEXT_PUBLIC_API_URL=${{ vars.COMPRO_NEXT_PUBLIC_API_URL || 'https://api.lembahkopi.id/api/v1' }}
+          tags: |
+            ${{ steps.meta.outputs.image_prefix }}/web-compro:${{ steps.meta.outputs.sha_short }}
+            ${{ steps.meta.outputs.image_prefix }}/web-compro:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  # ============================================================================
+  # 3. DEPLOY TO AZURE VPS VIA SSH
+  # ============================================================================
+  deploy:
+    name: Deploy to Azure VPS
+    needs: build-and-push
+    runs-on: ubuntu-latest
+    steps:
+      - name: Execute Remote SSH Commands
+        uses: appleboy/ssh-action@v1.0.3
+        env:
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SHA_SHORT: ${{ github.sha }}
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          port: ${{ secrets.SSH_PORT || 22 }}
+          envs: GITHUB_ACTOR,GITHUB_TOKEN,SHA_SHORT
+          script: |
+            set -euo pipefail
+            cd /opt/lembah-kopi
+
+            echo "==> [Deploy] Memperbarui repositori lokal di VPS..."
+            git fetch origin main
+            git reset --hard origin/main
+
+            echo "==> [Deploy] Login ke GHCR di VPS..."
+            echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+
+            echo "==> [Deploy] Mengunduh Docker image terbaru..."
+            docker compose -f docker-compose.prod.yml --env-file .env.production pull core-system web-dashboard web-compro
+
+            echo "==> [Deploy] Menjalankan migrasi database..."
+            ./deploy/migrate.sh
+
+            echo "==> [Deploy] Me-reload container aplikasi..."
+            docker compose -f docker-compose.prod.yml --env-file .env.production up -d --remove-orphans core-system web-dashboard web-compro caddy
+
+            echo "==> [Deploy] Membersihkan Docker image lama (dangling)..."
+            docker image prune -f
+
+            echo "==> [Deploy] Verifikasi status kesehatan container..."
+            docker compose -f docker-compose.prod.yml ps
+
