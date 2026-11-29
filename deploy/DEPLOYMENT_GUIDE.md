@@ -55,13 +55,17 @@ Arahkan DNS Record tipe **A** ke IP publik VPS Anda:
    cp .env.production.example .env.production
    ```
 3. Edit `.env.production`:
-   - Atur password database `POSTGRES_PASSWORD` (min. 24 karakter acak).
+   - Ganti semua nilai `CHANGE_ME_...`. Untuk password, pakai hex acak (aman di dalam URL):
+     ```bash
+     openssl rand -hex 24
+     ```
+   - `POSTGRES_PASSWORD` dan password di dalam `DATABASE_URL` harus **sama persis**. Biarkan `POSTGRES_USER=postgres` dan `POSTGRES_DB=lembah_kopi_prod` (dipakai `deploy/migrate.sh`).
    - Generate string acak untuk `JWT_SECRET`:
      ```bash
      openssl rand -hex 32
      ```
-   - Isi `MINIO_ROOT_PASSWORD`, `MINIO_ACCESS_KEY`, dan `MINIO_SECRET_KEY` dengan kredensial kuat.
-   - Atur `APP_ENV=production` dan `SKIP_TEST_SEEDS=true`.
+   - Isi `MINIO_ROOT_USER` dan `MINIO_ROOT_PASSWORD`, lalu isi `MINIO_ACCESS_KEY` dan `MINIO_SECRET_KEY` dengan nilai yang **sama persis** (server MinIO hanya punya satu akun; kalau beda, unggah foto gagal).
+   - `APP_ENV` dan `SKIP_TEST_SEEDS` tidak perlu diisi; sudah diatur di `docker-compose.prod.yml`.
    - Pastikan `CORS_ALLOWED_ORIGINS` mencantumkan seluruh domain frontend HTTPS Anda (`https://admin.lembahkopi.id,https://lembahkopi.id,https://www.lembahkopi.id`).
    - Pastikan `MINIO_PUBLIC_URL` bernilai `https://cdn.lembahkopi.id`.
 

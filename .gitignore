@@ -32,6 +32,9 @@ core-system/seed-cms-demo.status.json
 .env*.local
 **/.env
 **/.env*.local
+# File env produksi berisi password asli: jangan pernah ter-commit.
+.env.production
+**/.env.production
 !**/.env.example
 !.env.example
 
