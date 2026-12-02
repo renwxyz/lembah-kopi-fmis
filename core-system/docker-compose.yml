@@ -4,7 +4,7 @@ services:
     container_name: lembah_kopi_db
     environment:
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgrespassword
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Jalankan dengan docker compose --env-file ../.env up -d, setelah .env di root repo diisi}
       POSTGRES_DB: lembah_kopi_db
     ports:
       - "5432:5432"
@@ -24,8 +24,8 @@ services:
     restart: unless-stopped
     command: server /data --console-address ":9001"
     environment:
-      MINIO_ROOT_USER: lembahkopi
-      MINIO_ROOT_PASSWORD: lembahkopi-minio-dev-secret
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?Jalankan dengan docker compose --env-file ../.env up -d, setelah .env di root repo diisi}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?Jalankan dengan docker compose --env-file ../.env up -d, setelah .env di root repo diisi}
     ports:
       - "9000:9000"
       - "9001:9001"

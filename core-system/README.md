@@ -27,17 +27,17 @@ Seed initial data menyediakan akun admin untuk pengujian lokal:
 - Username: `superadmin` atau `admin_glodogan`
 - Password: `AdminLembahKopi2026!`
 
-Akun dan password ini hanya untuk development/testing, bukan production. Menjalankan ulang `000002_seed_initial_data.sql` akan memperbarui akun admin testing tersebut, termasuk password-nya.
+Akun dan password ini hanya untuk demo lokal dan development/testing, bukan production. Kalau database ini dipasang di server yang dapat diakses orang lain, password wajib diganti (lewat fitur ganti password di dashboard) atau akunnya dihapus. Menjalankan ulang `000002_seed_initial_data.sql` akan memperbarui akun admin testing tersebut, termasuk password-nya.
 
 Konfigurasi wajib:
 
 - `DATABASE_URL`: connection string PostgreSQL.
 - `JWT_SECRET`: secret minimal 32 karakter.
 
-Contoh konfigurasi untuk PostgreSQL pada `docker-compose.yml`:
+Contoh konfigurasi untuk PostgreSQL pada `docker-compose.yml`. Ganti `<POSTGRES_PASSWORD>` dengan nilai `POSTGRES_PASSWORD` di file `.env` di root repo (salin dari `.env.example` di sana):
 
 ```sh
-export DATABASE_URL='postgres://postgres:postgrespassword@localhost:5432/lembah_kopi_db?sslmode=disable'
+export DATABASE_URL='postgres://postgres:<POSTGRES_PASSWORD>@localhost:5432/lembah_kopi_db?sslmode=disable'
 export JWT_SECRET="$(openssl rand -hex 32)"
 ```
 

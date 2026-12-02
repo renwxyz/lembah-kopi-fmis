@@ -5,7 +5,7 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgrespassword
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Isi POSTGRES_PASSWORD di file .env (salin dari .env.example)}
       POSTGRES_DB: lembah_kopi_db
     ports:
       - "5432:5432"
@@ -25,8 +25,8 @@ services:
     restart: unless-stopped
     command: server /data --console-address ":9001"
     environment:
-      MINIO_ROOT_USER: lembahkopi
-      MINIO_ROOT_PASSWORD: lembahkopi-minio-dev-secret
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?Isi MINIO_ROOT_USER di file .env (salin dari .env.example)}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?Isi MINIO_ROOT_PASSWORD di file .env (salin dari .env.example)}
     ports:
       - "9000:9000"
       - "9001:9001"
@@ -52,13 +52,13 @@ services:
     ports:
       - "8080:8080"
     environment:
-      DATABASE_URL: postgres://postgres:postgrespassword@postgres:5432/lembah_kopi_db?sslmode=disable
-      JWT_SECRET: lembah-kopi-secret-key-development-minimum-32-chars-long
+      DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD:?Isi POSTGRES_PASSWORD di file .env}@postgres:5432/lembah_kopi_db?sslmode=disable
+      JWT_SECRET: ${JWT_SECRET:?Isi JWT_SECRET di file .env (minimal 32 karakter)}
       HTTP_ADDRESS: :8080
       CORS_ALLOWED_ORIGINS: http://localhost:3000,http://127.0.0.1:3000,http://localhost:3001,http://127.0.0.1:3001
       MINIO_ENDPOINT: minio:9000
-      MINIO_ACCESS_KEY: lembahkopi
-      MINIO_SECRET_KEY: lembahkopi-minio-dev-secret
+      MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:?Isi MINIO_ROOT_USER di file .env}
+      MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:?Isi MINIO_ROOT_PASSWORD di file .env}
       MINIO_BUCKET: lembah-kopi
       MINIO_USE_SSL: "false"
       # URL yang dibuka browser pengunjung untuk menampilkan foto.

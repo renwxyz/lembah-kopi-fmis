@@ -47,14 +47,18 @@ Pastikan perangkat lokal Anda telah terpasang:
 *Database berjalan di Docker, backend dan frontend dijalankan secara native di host untuk mendapatkan hot reload instan.*
 
 #### **Langkah 1: Setup Environment**
-Salin template environment untuk backend dan frontend:
+Salin template environment untuk Docker Compose (database dan MinIO), backend, dan frontend:
 ```bash
+# Docker Compose environment (password database, JWT secret, kunci MinIO)
+cp .env.example .env
+
 # Backend environment
 cp core-system/.env.example core-system/.env
 
 # Frontend environment
 cp web-dashboard/.env.example web-dashboard/.env.local
 ```
+> **Penting:** `.env` di root dan `core-system/.env` harus selaras. Password di `DATABASE_URL` (backend) harus sama dengan `POSTGRES_PASSWORD` (root), dan `MINIO_ACCESS_KEY` / `MINIO_SECRET_KEY` (backend) harus sama dengan `MINIO_ROOT_USER` / `MINIO_ROOT_PASSWORD` (root). Nilai bawaan di kedua template sengaja dibuat cocok satu sama lain, tetapi tetap hanya contoh: ganti dengan nilai acak milik Anda (`openssl rand -hex 24`; `JWT_SECRET` minimal 32 karakter, `openssl rand -hex 32`). File `.env` tidak boleh di-commit.
 
 #### **Langkah 2: Jalankan Database PostgreSQL + PostGIS**
 Gunakan Make:
@@ -103,6 +107,8 @@ Situs publik akan aktif di: `http://localhost:3001`.
 ```bash
 docker compose up --build -d
 ```
+> Butuh file `.env` di root (salin dari `.env.example`); tanpa itu compose berhenti dengan pesan `required variable ... is missing`.
+
 Semua service akan otomatis saling terhubung:
 * **Frontend**: `http://localhost:3000`
 * **Backend API**: `http://localhost:8080`
@@ -124,7 +130,7 @@ Database sudah terisi data awal (*seed data*) untuk pengujian login:
 | **Super Admin** | `superadmin` | `AdminLembahKopi2026!` |
 | **Admin Kelompok Tani** | `admin_glodogan` | `AdminLembahKopi2026!` |
 
-> Password di atas di-hash dengan bcrypt (`$2a$10$...`) dan hanya diperuntukkan bagi kebutuhan testing lokal.
+> Password di atas di-hash dengan bcrypt (`$2a$10$...`) dan hanya diperuntukkan bagi demo dan testing lokal. Kalau stack dipasang di server yang dapat diakses orang lain, password ini wajib diganti (lewat fitur ganti password di dashboard) atau akunnya dihapus. Mode produksi (`docker-compose.prod.yml`) tidak membuat akun ini.
 
 ---
 
@@ -133,12 +139,12 @@ Database sudah terisi data awal (*seed data*) untuk pengujian login:
 ### **Backend (`core-system/.env`)**
 | Variabel | Default / Contoh | Deskripsi |
 | :--- | :--- | :--- |
-| `DATABASE_URL` | `postgres://postgres:postgrespassword@localhost:5432/lembah_kopi_db?sslmode=disable` | Connection string PostgreSQL PostGIS |
+| `DATABASE_URL` | `postgres://postgres:<POSTGRES_PASSWORD>@localhost:5432/lembah_kopi_db?sslmode=disable` | Connection string PostgreSQL PostGIS. Password harus sama dengan `POSTGRES_PASSWORD` di `.env` root |
 | `JWT_SECRET` | *(string minimal 32 karakter)* | Secret key enkripsi token login |
 | `HTTP_ADDRESS` | `:8080` | Port listen server API |
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:3000,http://127.0.0.1:3000` | Whitelist origin frontend |
 | `MINIO_ENDPOINT` | `localhost:9000` | Host:port MinIO. Kosong = unggah foto CMS nonaktif (endpoint upload mengembalikan 503) |
-| `MINIO_ACCESS_KEY` / `MINIO_SECRET_KEY` | `lembahkopi` / `lembahkopi-minio-dev-secret` | Kredensial MinIO (wajib bila endpoint diisi) |
+| `MINIO_ACCESS_KEY` / `MINIO_SECRET_KEY` | `<MINIO_ROOT_USER>` / `<MINIO_ROOT_PASSWORD>` | Kredensial MinIO (wajib bila endpoint diisi). Harus sama dengan `MINIO_ROOT_USER` / `MINIO_ROOT_PASSWORD` di `.env` root |
 | `MINIO_BUCKET` | `lembah-kopi` | Bucket foto; dibuat otomatis dengan akses baca anonim saat backend start |
 | `MINIO_USE_SSL` | `false` | Gunakan HTTPS ke MinIO |
 | `MINIO_PUBLIC_URL` | `http://localhost:9000` | URL MinIO yang dibuka browser untuk menampilkan foto |
@@ -230,7 +236,7 @@ Berikut rangkuman fitur yang sudah aktif dan terintegrasi:
 * **Solusi**: Matikan PostgreSQL lokal (`sudo systemctl stop postgresql`) atau ubah port host pada `docker-compose.yml` (misal `"5433:5432"` dan sesuaikan `DATABASE_URL`).
 
 ### Q2: Backend gagal start dengan error `JWT_SECRET must contain at least 32 characters`
-* **Solusi**: Pastikan nilai `JWT_SECRET` pada `core-system/.env` memiliki panjang minimal 32 karakter (contoh: `lembah-kopi-secret-key-development-minimum-32-chars-long`).
+* **Solusi**: Pastikan nilai `JWT_SECRET` pada `core-system/.env` memiliki panjang minimal 32 karakter (buat dengan `openssl rand -hex 32`, hasilnya 64 karakter).
 
 ### Q3: Peta GIS Leaflet error `window is not defined`
 * **Solusi**: Leaflet membutuhkan objek browser (`window`). Komponen peta di `src/components/features/gis/dashboard-map.tsx` wajib diimpor menggunakan `dynamic(() => import(...), { ssr: false })`. Pola ini sudah diterapkan pada `dashboard-map-hero.tsx`.

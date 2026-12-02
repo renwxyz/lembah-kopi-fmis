@@ -1,0 +1,16 @@
+# Berkas rahasia jangan pernah ikut masuk ke konteks build Docker.
+# Catatan: docker-compose.yml membangun image dari subfolder (core-system,
+# web-dashboard, web-compro), jadi yang berlaku saat build adalah .dockerignore
+# di masing-masing subfolder itu. File ini jaring pengaman kalau suatu hari
+# build dijalankan dengan konteks di root repo.
+.env
+.env.*
+!.env.example
+!.env.production.example
+**/.env
+**/.env.*
+!**/.env.example
+.git
+node_modules
+**/node_modules
+**/.next
