@@ -38,18 +38,18 @@ func writeNoContent(w http.ResponseWriter) {
 func writeModuleError(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.Is(err, domain.ErrInvalid):
-		problem.Write(w, r, http.StatusBadRequest, "https://api.lembahkopi.id/problems/invalid-request", "Invalid request", err.Error())
+		problem.Write(w, r, http.StatusBadRequest, "https://api.kopilembahglempang.com/problems/invalid-request", "Invalid request", err.Error())
 	case errors.Is(err, domain.ErrUnauthorized):
-		problem.Write(w, r, http.StatusUnauthorized, "https://api.lembahkopi.id/problems/unauthorized", "Unauthorized", err.Error())
+		problem.Write(w, r, http.StatusUnauthorized, "https://api.kopilembahglempang.com/problems/unauthorized", "Unauthorized", err.Error())
 	case errors.Is(err, domain.ErrNotFound):
-		problem.Write(w, r, http.StatusNotFound, "https://api.lembahkopi.id/problems/not-found", "Resource not found", err.Error())
+		problem.Write(w, r, http.StatusNotFound, "https://api.kopilembahglempang.com/problems/not-found", "Resource not found", err.Error())
 	case errors.Is(err, domain.ErrConflict):
-		problem.Write(w, r, http.StatusConflict, "https://api.lembahkopi.id/problems/conflict", "Request conflict", err.Error())
+		problem.Write(w, r, http.StatusConflict, "https://api.kopilembahglempang.com/problems/conflict", "Request conflict", err.Error())
 	case errors.Is(err, domain.ErrUnavailable):
-		problem.Write(w, r, http.StatusServiceUnavailable, "https://api.lembahkopi.id/problems/unavailable", "Service unavailable", err.Error())
+		problem.Write(w, r, http.StatusServiceUnavailable, "https://api.kopilembahglempang.com/problems/unavailable", "Service unavailable", err.Error())
 	default:
 		slog.Error("request failed", "error", err, "path", r.URL.Path)
-		problem.Write(w, r, http.StatusInternalServerError, "https://api.lembahkopi.id/problems/internal-error", "Internal server error", "An unexpected error occurred.")
+		problem.Write(w, r, http.StatusInternalServerError, "https://api.kopilembahglempang.com/problems/internal-error", "Internal server error", "An unexpected error occurred.")
 	}
 }
 

@@ -24,13 +24,13 @@ func AuthMiddleware(jwtSecret string) func(http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			authHeader := r.Header.Get("Authorization")
 			if authHeader == "" {
-				problem.Write(w, r, http.StatusUnauthorized, "https://api.lembahkopi.id/problems/unauthorized", "Unauthorized", "An Authorization header is required.")
+				problem.Write(w, r, http.StatusUnauthorized, "https://api.kopilembahglempang.com/problems/unauthorized", "Unauthorized", "An Authorization header is required.")
 				return
 			}
 
 			parts := strings.Split(authHeader, " ")
 			if len(parts) != 2 || parts[0] != "Bearer" {
-				problem.Write(w, r, http.StatusUnauthorized, "https://api.lembahkopi.id/problems/unauthorized", "Unauthorized", "Authorization must use the Bearer scheme.")
+				problem.Write(w, r, http.StatusUnauthorized, "https://api.kopilembahglempang.com/problems/unauthorized", "Unauthorized", "Authorization must use the Bearer scheme.")
 				return
 			}
 
@@ -43,13 +43,13 @@ func AuthMiddleware(jwtSecret string) func(http.Handler) http.Handler {
 			})
 
 			if err != nil || !token.Valid {
-				problem.Write(w, r, http.StatusUnauthorized, "https://api.lembahkopi.id/problems/unauthorized", "Unauthorized", "The access token is invalid or expired.")
+				problem.Write(w, r, http.StatusUnauthorized, "https://api.kopilembahglempang.com/problems/unauthorized", "Unauthorized", "The access token is invalid or expired.")
 				return
 			}
 
 			claims, ok := token.Claims.(jwt.MapClaims)
 			if !ok {
-				problem.Write(w, r, http.StatusUnauthorized, "https://api.lembahkopi.id/problems/unauthorized", "Unauthorized", "The access token claims are invalid.")
+				problem.Write(w, r, http.StatusUnauthorized, "https://api.kopilembahglempang.com/problems/unauthorized", "Unauthorized", "The access token claims are invalid.")
 				return
 			}
 
@@ -69,7 +69,7 @@ func RequireRole(allowedRoles ...domain.AdminRole) func(http.Handler) http.Handl
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			role, ok := r.Context().Value(UserRoleKey).(domain.AdminRole)
 			if !ok {
-				problem.Write(w, r, http.StatusForbidden, "https://api.lembahkopi.id/problems/forbidden", "Forbidden", "You do not have permission to access this resource.")
+				problem.Write(w, r, http.StatusForbidden, "https://api.kopilembahglempang.com/problems/forbidden", "Forbidden", "You do not have permission to access this resource.")
 				return
 			}
 
@@ -80,7 +80,7 @@ func RequireRole(allowedRoles ...domain.AdminRole) func(http.Handler) http.Handl
 				}
 			}
 
-			problem.Write(w, r, http.StatusForbidden, "https://api.lembahkopi.id/problems/forbidden", "Forbidden", "You do not have permission to access this resource.")
+			problem.Write(w, r, http.StatusForbidden, "https://api.kopilembahglempang.com/problems/forbidden", "Forbidden", "You do not have permission to access this resource.")
 		})
 	}
 }

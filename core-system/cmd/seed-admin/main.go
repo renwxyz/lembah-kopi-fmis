@@ -27,7 +27,7 @@ func main() {
 
 	dbURL := getVal(*dbURLFlag, "DATABASE_URL", "")
 	username := getVal(*usernameFlag, "ADMIN_USERNAME", "superadmin")
-	email := getVal(*emailFlag, "ADMIN_EMAIL", "admin@lembahkopi.id")
+	email := getVal(*emailFlag, "ADMIN_EMAIL", "admin@kopilembahglempang.com")
 	password := getVal(*passwordFlag, "ADMIN_PASSWORD", "")
 	name := getVal(*nameFlag, "ADMIN_NAME", "Super Admin FMIS")
 

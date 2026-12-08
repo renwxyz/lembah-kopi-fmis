@@ -87,7 +87,7 @@ func (l *IPRateLimiter) LimitHandler(next http.Handler) http.Handler {
 			w.Header().Set("Retry-After", "60")
 			problem.Write(
 				w, r, http.StatusTooManyRequests,
-				"https://api.lembahkopi.id/problems/too-many-requests",
+				"https://api.kopilembahglempang.com/problems/too-many-requests",
 				"Too Many Requests",
 				fmt.Sprintf("Rate limit exceeded for IP %s. Please try again later.", ip),
 			)

@@ -95,7 +95,7 @@ func NewRouter(
 	r.Use(problem.Recoverer)
 	r.Use(chiMiddleware.RequestID)
 	r.NotFound(func(w http.ResponseWriter, req *http.Request) {
-		problem.Write(w, req, http.StatusNotFound, "https://api.lembahkopi.id/problems/not-found", "Resource not found", "No route matches this request.")
+		problem.Write(w, req, http.StatusNotFound, "https://api.kopilembahglempang.com/problems/not-found", "Resource not found", "No route matches this request.")
 	})
 
 	r.Use(cors.Handler(cors.Options{

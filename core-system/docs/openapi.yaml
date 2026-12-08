@@ -2455,7 +2455,7 @@ components:
           description: URI path request yang mengalami masalah.
       additionalProperties: true
       example:
-        type: https://api.lembahkopi.id/problems/invalid-request
+        type: https://api.kopilembahglempang.com/problems/invalid-request
         title: Invalid request
         status: 400
         detail: Request body must contain valid JSON.

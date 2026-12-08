@@ -10,11 +10,11 @@ Arahkan DNS Record tipe **A** ke IP publik VPS Anda:
 
 | Type | Name / Subdomain | Target / Value | Keterangan |
 | :--- | :--- | :--- | :--- |
-| **A** | `api` (atau `api.lembahkopi.id`) | `IP_VPS_ANDA` | Backend Go API Core-System |
-| **A** | `admin` (atau `admin.lembahkopi.id`) | `IP_VPS_ANDA` | Web Dashboard Admin (Next.js) |
-| **A** | `@` (atau `lembahkopi.id`) | `IP_VPS_ANDA` | Web Community Profile (Next.js) |
-| **A** | `www` (atau `www.lembahkopi.id`) | `IP_VPS_ANDA` | Web Community Profile Alias |
-| **A** | `cdn` (atau `cdn.lembahkopi.id`) | `IP_VPS_ANDA` | Object Storage MinIO (Foto CMS) |
+| **A** | `api` (atau `api.kopilembahglempang.com`) | `IP_VPS_ANDA` | Backend Go API Core-System |
+| **A** | `admin` (atau `admin.kopilembahglempang.com`) | `IP_VPS_ANDA` | Web Dashboard Admin (Next.js) |
+| **A** | `@` (atau `kopilembahglempang.com`) | `IP_VPS_ANDA` | Web Community Profile (Next.js) |
+| **A** | `www` (atau `www.kopilembahglempang.com`) | `IP_VPS_ANDA` | Web Community Profile Alias |
+| **A** | `cdn` (atau `cdn.kopilembahglempang.com`) | `IP_VPS_ANDA` | Object Storage MinIO (Foto CMS) |
 
 > [!NOTE]
 > Jika menggunakan Cloudflare, pada tahap inisiasi SSL pertama kali disarankan set **SSL/TLS encryption mode** ke **Full** (atau DNS Only / Grey Cloud saat verifikasi ACME).
@@ -66,10 +66,11 @@ Arahkan DNS Record tipe **A** ke IP publik VPS Anda:
      ```
    - Isi `MINIO_ROOT_USER` dan `MINIO_ROOT_PASSWORD`, lalu isi `MINIO_ACCESS_KEY` dan `MINIO_SECRET_KEY` dengan nilai yang **sama persis** (server MinIO hanya punya satu akun; kalau beda, unggah foto gagal).
    - `APP_ENV` dan `SKIP_TEST_SEEDS` tidak perlu diisi; sudah diatur di `docker-compose.prod.yml`.
-   - Pastikan `CORS_ALLOWED_ORIGINS` mencantumkan seluruh domain frontend HTTPS Anda (`https://admin.lembahkopi.id,https://lembahkopi.id,https://www.lembahkopi.id`).
-   - Pastikan `MINIO_PUBLIC_URL` bernilai `https://cdn.lembahkopi.id`.
+   - Pastikan `CORS_ALLOWED_ORIGINS` mencantumkan seluruh domain frontend HTTPS Anda (`https://admin.kopilembahglempang.com,https://kopilembahglempang.com,https://www.kopilembahglempang.com`).
+   - Pastikan `MINIO_PUBLIC_URL` bernilai `https://cdn.kopilembahglempang.com`.
+   - Isi `ACME_EMAIL` dengan email tim yang benar-benar dibaca (kontak Let's Encrypt). Nilainya dibaca `deploy/Caddyfile` lewat `docker-compose.prod.yml`; kalau kosong, Caddy menolak start. Untuk server yang sudah berjalan, tambahkan variabel ini ke `.env.production` **sebelum** deploy berikutnya.
 
-4. Sesuaikan domain pada [`deploy/Caddyfile`](file:///home/rendhi/workspaces/pengmas/lembah-kopi/deploy/Caddyfile) jika domain Anda berbeda dengan `lembahkopi.id`.
+4. Sesuaikan domain pada [`deploy/Caddyfile`](file:///home/rendhi/workspaces/pengmas/lembah-kopi/deploy/Caddyfile) jika domain Anda berbeda dengan `kopilembahglempang.com`.
 
 ---
 
@@ -118,7 +119,7 @@ Karena mode produksi (`APP_ENV=production` / `SKIP_TEST_SEEDS=true`) melewati ak
 
 ```bash
 docker compose -f docker-compose.prod.yml exec core-system /app/seed-admin \
-  -email admin@lembahkopi.id \
+  -email admin@kopilembahglempang.com \
   -username superadmin \
   -password "PasswordKuatMinimal8Karakter123!" \
   -name "Super Admin Lembah Kopi"
@@ -129,7 +130,7 @@ Atau jika dijalankan dari root repository:
 ADMIN_PASSWORD="PasswordKuatMinimal8Karakter123!" make seed-prod-admin
 ```
 
-Akun Super Admin ini dapat langsung digunakan untuk login di `https://admin.lembahkopi.id`.
+Akun Super Admin ini dapat langsung digunakan untuk login di `https://admin.kopilembahglempang.com`.
 
 ---
 
@@ -139,16 +140,16 @@ Periksa endpoint-endpoint berikut via curl dari terminal lokal Anda:
 
 1. **Liveness & Readiness**:
    ```bash
-   curl -i https://api.lembahkopi.id/healthz
+   curl -i https://api.kopilembahglempang.com/healthz
    # Respon yang diharapkan: HTTP 200 {"status":"UP", ...}
 
-   curl -i https://api.lembahkopi.id/readyz
+   curl -i https://api.kopilembahglempang.com/readyz
    # Respon yang diharapkan: HTTP 200 {"status":"UP","checks":{"database":"UP"}}
    ```
 
 2. **Security Headers**:
    ```bash
-   curl -I https://api.lembahkopi.id/healthz
+   curl -I https://api.kopilembahglempang.com/healthz
    # Periksa header keamanan:
    # X-Content-Type-Options: nosniff
    # X-Frame-Options: DENY
@@ -157,8 +158,8 @@ Periksa endpoint-endpoint berikut via curl dari terminal lokal Anda:
 
 3. **CORS Preflight Test**:
    ```bash
-   curl -i -X OPTIONS https://api.lembahkopi.id/api/v1/auth/login \
-     -H "Origin: https://admin.lembahkopi.id" \
+   curl -i -X OPTIONS https://api.kopilembahglempang.com/api/v1/auth/login \
+     -H "Origin: https://admin.kopilembahglempang.com" \
      -H "Access-Control-Request-Method: POST"
    # Respon yang diharapkan: HTTP 200 dengan header Access-Control-Allow-Origin
    ```
@@ -167,6 +168,6 @@ Periksa endpoint-endpoint berikut via curl dari terminal lokal Anda:
    Lakukan request login bertubi-tubi (15 kali). Request ke-11 ke atas harus menghasilkan HTTP 429 Too Many Requests dengan header `Retry-After`.
 
 5. **Akses Dashboard & Community Profile**:
-   - Buka `https://lembahkopi.id` untuk memverifikasi profil komunitas publik dengan font Plus Jakarta Sans dan tombol WhatsApp terintegrasi.
-   - Buka `https://admin.lembahkopi.id` dan login menggunakan kredensial Super Admin yang baru dibuat.
+   - Buka `https://kopilembahglempang.com` untuk memverifikasi profil komunitas publik dengan font Plus Jakarta Sans dan tombol WhatsApp terintegrasi.
+   - Buka `https://admin.kopilembahglempang.com` dan login menggunakan kredensial Super Admin yang baru dibuat.
    - Uji upload foto CMS dan fitur "Pilih Foto atau Buka Kamera" di browser smartphone Anda.

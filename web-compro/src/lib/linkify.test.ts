@@ -34,9 +34,9 @@ test("linkifyText: tanda kurung seimbang dalam alamat dipertahankan, kurung penu
 });
 
 test("linkifyText: www tanpa skema mendapat https://, tetapi teks yang tampil tetap aslinya", () => {
-  assert.deepEqual(linkifyText("Kunjungi www.kopiglodogan.id/artikel sekarang"), [
+  assert.deepEqual(linkifyText("Kunjungi www.kopilembahglempang.com/artikel sekarang"), [
     text("Kunjungi "),
-    link("www.kopiglodogan.id/artikel", "https://www.kopiglodogan.id/artikel"),
+    link("www.kopilembahglempang.com/artikel", "https://www.kopilembahglempang.com/artikel"),
     text(" sekarang"),
   ]);
 });

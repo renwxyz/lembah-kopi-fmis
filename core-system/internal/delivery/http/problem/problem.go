@@ -45,7 +45,7 @@ func Recoverer(next http.Handler) http.Handler {
 			}
 			slog.Error("HTTP handler panic", "panic", recovered, "stack", string(debug.Stack()), "path", r.URL.Path)
 			if wrapped.Status() == 0 {
-				Write(wrapped, r, http.StatusInternalServerError, "https://api.lembahkopi.id/problems/internal-error", "Internal server error", "An unexpected error occurred.")
+				Write(wrapped, r, http.StatusInternalServerError, "https://api.kopilembahglempang.com/problems/internal-error", "Internal server error", "An unexpected error occurred.")
 			}
 		}()
 		next.ServeHTTP(wrapped, r)

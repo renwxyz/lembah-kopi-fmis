@@ -135,6 +135,9 @@ services:
   caddy:
     image: caddy:2-alpine
     container_name: lembah_kopi_prod_caddy
+    environment:
+      # Dibaca deploy/Caddyfile ({$ACME_EMAIL}) sebagai email kontak Let's Encrypt.
+      ACME_EMAIL: ${ACME_EMAIL}
     restart: always
     logging: *default-logging
     ports:

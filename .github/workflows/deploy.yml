@@ -99,7 +99,7 @@ jobs:
           context: ./web-dashboard
           push: true
           build-args: |
-            NEXT_PUBLIC_API_BASE_URL=${{ vars.DASHBOARD_NEXT_PUBLIC_API_BASE_URL || 'https://api.lembahkopi.id/api/v1' }}
+            NEXT_PUBLIC_API_BASE_URL=${{ vars.DASHBOARD_NEXT_PUBLIC_API_BASE_URL || 'https://api.kopilembahglempang.com/api/v1' }}
           tags: |
             ${{ steps.meta.outputs.image_prefix }}/web-dashboard:${{ steps.meta.outputs.sha_short }}
             ${{ steps.meta.outputs.image_prefix }}/web-dashboard:latest
@@ -113,7 +113,7 @@ jobs:
           context: ./web-compro
           push: true
           build-args: |
-            NEXT_PUBLIC_API_URL=${{ vars.COMPRO_NEXT_PUBLIC_API_URL || 'https://api.lembahkopi.id/api/v1' }}
+            NEXT_PUBLIC_API_URL=${{ vars.COMPRO_NEXT_PUBLIC_API_URL || 'https://api.kopilembahglempang.com/api/v1' }}
           tags: |
             ${{ steps.meta.outputs.image_prefix }}/web-compro:${{ steps.meta.outputs.sha_short }}
             ${{ steps.meta.outputs.image_prefix }}/web-compro:latest
@@ -121,10 +121,10 @@ jobs:
           cache-to: type=gha,mode=max
 
   # ============================================================================
-  # 3. DEPLOY TO AZURE VPS VIA SSH
+  # 3. DEPLOY TO VPS VIA SSH
   # ============================================================================
   deploy:
-    name: Deploy to Azure VPS
+    name: Deploy to VPS
     needs: build-and-push
     runs-on: ubuntu-latest
     steps:
