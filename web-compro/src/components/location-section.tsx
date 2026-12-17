@@ -4,15 +4,18 @@ interface LocationSectionProps {
   alamat?: string;
 }
 
+const MAPS_LOCATION =
+  "J4X3+92, Kedunggandu, Glempang, Kec. Pekuncen, Kabupaten Banyumas, Jawa Tengah 53164";
+
 /**
  * Lokasi: kiri judul + alamat + tombol, kanan peta bersudut 24px (DESIGN.md 5.1 butir 5).
- * Hanya tampil bila alamat tersedia. Peta memakai pencarian alamat tersebut, tanpa koordinat karangan.
+ * Hanya tampil bila alamat tersedia. Lokasi peta ditetapkan terpisah dari teks alamat CMS.
  */
 export function LocationSection({ alamat }: LocationSectionProps) {
   const alamatBersih = alamat?.trim();
   if (!alamatBersih) return null;
 
-  const query = encodeURIComponent(alamatBersih);
+  const query = encodeURIComponent(MAPS_LOCATION);
   const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${query}`;
   const embedUrl = `https://www.google.com/maps?q=${query}&output=embed`;
 
